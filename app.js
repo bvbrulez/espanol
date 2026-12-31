@@ -33,7 +33,10 @@ function render() {
   for (const a of document.querySelectorAll("nav a")) a.setAttribute("aria-current", a.hash === "#" + view() ? "page" : "false");
   VIEWS[view()]();
 }
-addEventListener("hashchange", render);
+addEventListener("hashchange", () => {
+  render(); scrollTo(0, 0);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) $("main").animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" });
+});
 
 /* ---------- Lernen ---------- */
 function buildQueue() {
