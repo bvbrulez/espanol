@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NUMBER_HINTS, numberNote, numberQuestion, numberWord, ORDINALS } from "../../numbers.js";
+import { NUMBER_HINTS, numberNote, numberQuestion, numberWord, ORDINALS } from "../../src/numbers.js";
 
 test("Zahlen: Stichproben über alle Bereiche", () => {
   const want = { 0: "cero", 1: "uno", 15: "quince", 16: "dieciséis", 19: "diecinueve", 20: "veinte", 21: "veintiuno", 22: "veintidós",

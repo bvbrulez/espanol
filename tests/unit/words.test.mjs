@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BASIS } from "../../words.js";
-import { checkAnswer } from "../../srs.js";
+import { BASIS } from "../../src/words.js";
+import { checkAnswer } from "../../src/srs.js";
 
 test("Startpaket: fünf ausgefüllte Felder (mit Thema), keine Doppelten, ohne Leerzeichen am Rand", () => {
   assert.ok(BASIS.length > 0);

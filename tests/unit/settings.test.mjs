@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clean, DEFAULTS, loadSettings, saveSettings } from "../../settings.js";
+import { clean, DEFAULTS, loadSettings, saveSettings } from "../../src/settings.js";
 
 const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkAnswer, checkTest, day, next, parseBulk, pickHeard, pickTest, sameMeaning, streak, toCsv, wordStats } from "../../srs.js";
+import { checkAnswer, checkTest, day, next, parseBulk, pickHeard, pickTest, sameMeaning, streak, toCsv, wordStats } from "../../src/srs.js";
 
 test("Abstände: Gut 1 → 3 → 8 Tage, Nochmal heute, Faktor nie unter 1,3", () => {
   assert.equal(next(undefined, 2).interval, 1);
@@ -135,7 +135,7 @@ test("CSV: Semikolon, Anführungszeichen und Zeilenumbrüche maskiert", () => {
 });
 
 test("Randfälle: fehlende Bedeutung und fehlender Text", async () => {
-  const { sameMeaning, parseBulk } = await import("../../srs.js");
+  const { sameMeaning, parseBulk } = await import("../../src/srs.js");
   assert.equal(sameMeaning(null, "der Hund"), false);
   assert.equal(sameMeaning(undefined, undefined), false);
   assert.deepEqual(parseBulk(null), { rows: [], errors: [] });

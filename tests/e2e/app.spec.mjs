@@ -1,5 +1,5 @@
 import { expect, FAKE, open, test } from "./helpers.js";
-import { BASIS } from "../../words.js";
+import { BASIS } from "../../src/words.js";
 
 const WORDS = [["la casa", "das Haus", "Mi casa es grande.", "Mein Haus ist groß."], ["el perro", "der Hund"], ["la sandía", "die Wassermelone"]];
 

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkAnswer } from "../../srs.js";
-import { clockText, dateText, DAYS, DAYTIMES, MONTHS, RELATIVE, SEASONS, TIME_HINTS, timeQuestion } from "../../times.js";
+import { checkAnswer } from "../../src/srs.js";
+import { clockText, dateText, DAYS, DAYTIMES, MONTHS, RELATIVE, SEASONS, TIME_HINTS, timeQuestion } from "../../src/times.js";
 
 test("Uhrzeit: y bis halb, menos danach, la una als Ausnahme", () => {
   const want = [[3, 0, "son las tres"], [15, 0, "son las tres"], [1, 0, "es la una"], [13, 30, "es la una y media"], [14, 15, "son las dos y cuarto"],

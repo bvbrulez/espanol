@@ -12,5 +12,5 @@ export default defineConfig({
     { name: "handy", use: { ...devices["Pixel 7"] } },
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
   ],
-  webServer: { command: "python3 -m http.server 8813 --bind 127.0.0.1", url: "http://127.0.0.1:8813/index.html", reuseExistingServer: !process.env.CI, stderr: "ignore" },
+  webServer: { command: "python3 -m http.server 8813 --bind 127.0.0.1 --directory src", url: "http://127.0.0.1:8813/index.html", reuseExistingServer: !process.env.CI, stderr: "ignore" },
 });

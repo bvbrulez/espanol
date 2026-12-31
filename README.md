@@ -44,20 +44,21 @@ Live: https://bvbrulez.github.io/espanol/
 ## Aufbau
 
 ```
-index.html   Gerüst, Styles, Hell/Dunkel-Umschaltung (läuft vor dem ersten Zeichnen)
-app.js       Oberfläche (Anmelden, Lernen, Test, Vokabeln, Nachschlagen, Statistik, Einstellungen, Installieren)
-srs.js       Lernlogik ohne DOM: Abstände, Antwortprüfung, gleiche Bedeutung, gesprochene Antwort, Testauswahl, Sammeleingabe, Tagesserie, CSV (getestet)
-db.js        Supabase-Zugriff (Bibliothek vom CDN, kein Build-Schritt), Zwischenspeicher fürs Offline-Lernen
-settings.js  Einstellungen pro Gerät: Standardwerte, Grenzen, laden/speichern (getestet)
-outbox.js    Warteschlange für Änderungen ohne Netz (getestet)
-sw.js        Service Worker: App-Dateien offline verfügbar
-words.js     Startpaket (eigene Wortliste mit Themen)
-verbs.js     Verben in Präsens, Perfekt und Futur (ir a), Verbtest-Fragen (getestet)
-numbers.js   Zahlen 0–100 als Wort, Markierungen, Ordnungszahlen, Hinweise, Zahlentest-Fragen (getestet)
-times.js     Wochentage, Monate, Jahreszeiten, Tageszeiten, Uhrzeit und Datum als Text, Hinweise, Zeitentest-Fragen (getestet)
-config.js    Supabase-Adresse und öffentlicher Schlüssel
-version.js   Version und Zeitstempel; lokal "dev", beim Veröffentlichen von der Action überschrieben
-manifest.webmanifest, icons/   App-Name und Symbole für den Home-Bildschirm
+src/                   die App, genau so veröffentlicht (kein Build-Schritt)
+  index.html   Gerüst, Styles, Hell/Dunkel-Umschaltung (läuft vor dem ersten Zeichnen)
+  app.js       Oberfläche (Anmelden, Lernen, Test, Vokabeln, Nachschlagen, Statistik, Einstellungen, Installieren)
+  srs.js       Lernlogik ohne DOM: Abstände, Antwortprüfung, gleiche Bedeutung, gesprochene Antwort, Testauswahl, Sammeleingabe, Tagesserie, CSV (getestet)
+  db.js        Supabase-Zugriff (Bibliothek vom CDN, kein Build-Schritt), Zwischenspeicher fürs Offline-Lernen
+  settings.js  Einstellungen pro Gerät: Standardwerte, Grenzen, laden/speichern (getestet)
+  outbox.js    Warteschlange für Änderungen ohne Netz (getestet)
+  sw.js        Service Worker: App-Dateien offline verfügbar
+  words.js     Startpaket (eigene Wortliste mit Themen)
+  verbs.js     Verben in Präsens, Perfekt und Futur (ir a), Verbtest-Fragen (getestet)
+  numbers.js   Zahlen 0–100 als Wort, Markierungen, Ordnungszahlen, Hinweise, Zahlentest-Fragen (getestet)
+  times.js     Wochentage, Monate, Jahreszeiten, Tageszeiten, Uhrzeit und Datum als Text, Hinweise, Zeitentest-Fragen (getestet)
+  config.js    Supabase-Adresse und öffentlicher Schlüssel
+  version.js   Version und Zeitstempel; lokal "dev", beim Veröffentlichen von der Action überschrieben
+  manifest.webmanifest, icons/   App-Name und Symbole für den Home-Bildschirm
 supabase/migrations/   Datenbank: Tabellen words (mit Thema), tests und activity, Zugriffsregeln
 tests/unit/  node --test: Lernlogik, Verben, Zahlen, Zeiten, Startpaket, Warteschlange, Einstellungen, Versionsnummer
 tests/e2e/   Playwright: alle Abläufe im Browser, Handy und Desktop, dazu Offline-Start mit Service Worker und Fehlerfälle; fake-db.js ersetzt Supabase
@@ -68,7 +69,7 @@ tests/coverage.mjs, tests/coverage.config.mjs   Testabdeckung messen (npm run co
 
 1. **Supabase:** neues Projekt anlegen. Im SQL Editor alle Dateien aus `supabase/migrations/` nacheinander ausführen (Reihenfolge der Dateinamen).
 2. **Konto:** Authentication → Users → *Add user* mit E-Mail und Passwort. Unter Authentication → Sign In / Providers *Allow new users to sign up* ausschalten, damit sich niemand sonst registriert.
-3. **config.js:** Project URL und Publishable key (Settings → API Keys) eintragen.
+3. **src/config.js:** Project URL und Publishable key (Settings → API Keys) eintragen.
 4. **GitHub Pages:** Settings → Pages → Source *GitHub Actions*. Jeder Push auf `main` testet und veröffentlicht.
 5. **Aufs Handy:** Seite öffnen, Teilen → *Zum Home-Bildschirm*.
 
@@ -80,7 +81,7 @@ npx playwright install chromium      # einmalig: Browser für die Tests
 npm test                             # Unit-Tests (schnell, ohne Browser)
 npm run test:e2e                     # Browser-Tests; startet selbst einen Server auf Port 8813
 npm run coverage                     # beide Testarten mit Abdeckungsmessung, Bericht in coverage/index.html
-python3 -m http.server 8000          # lokal ansehen: http://localhost:8000 (echte Supabase-Daten)
+python3 -m http.server 8000 -d src   # lokal ansehen: http://localhost:8000 (echte Supabase-Daten)
 ```
 
 Die Browser-Tests laufen ohne Supabase: `tests/e2e/fake-db.js` ersetzt `db.js` und hält alles im Speicher. Anmelden klappt dort mit jeder E-Mail und dem Passwort `richtig`. Die Spracherkennung wird in den Tests ebenfalls nachgebildet. Fehler lassen sich gezielt auslösen: `window.__fail = "error"` (oder `"offline"`) lässt den nächsten Schreibzugriff scheitern, `__fake.failLoad` das Laden.
@@ -95,7 +96,7 @@ Die Browser-Tests laufen ohne Supabase: `tests/e2e/fake-db.js` ersetzt `db.js` u
 
 Nicht gemessen: `db.js` (in den Browser-Tests steht dort die Attrappe; die echte Datei spricht mit Supabase), `sw.js` (Service Worker, eigener Prozess), `version.js` (erzeugt). Code, der vor einem Neuladen der Seite lief (Anmelden, Abmelden), zählt Chromium nach dem Neuladen nicht mehr mit; er ist trotzdem getestet. Stand 1.4.0: Zeilen ≈ 93 %, Funktionen ≈ 91 %, Zweige ≈ 87 %; alle Dateien außer `app.js` 100 %.
 
-Die GitHub Action führt vor jeder Veröffentlichung beide Testarten aus. Schlägt ein Test fehl, bleibt die alte Seite online.
+Die GitHub Action führt vor jeder Veröffentlichung beide Testarten aus und veröffentlicht dann den Ordner `src/` (mit eingetragener Version in `version.js`). Schlägt ein Test fehl, bleibt die alte Seite online.
 
 ## Versionen und Veröffentlichen
 

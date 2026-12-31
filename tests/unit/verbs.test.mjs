@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { conjugate, participle, regular, verbQuestion, VERBS } from "../../verbs.js";
+import { conjugate, participle, regular, verbQuestion, VERBS } from "../../src/verbs.js";
 
 test("Regelmäßige Formen der drei Muster", () => {
   assert.deepEqual(regular("hablar"), ["hablo", "hablas", "habla", "hablamos", "habláis", "hablan"]);
