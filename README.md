@@ -23,7 +23,7 @@ tests/       node --test
 
 ## Einrichtung
 
-1. **Supabase:** neues Projekt anlegen. Im SQL Editor `supabase/migrations/20261231000000_grundschema.sql` ausführen.
+1. **Supabase:** neues Projekt anlegen. Im SQL Editor alle Dateien aus `supabase/migrations/` nacheinander ausführen (Reihenfolge der Dateinamen).
 2. **Konto:** Authentication → Users → *Add user* mit E-Mail und Passwort. Unter Authentication → Sign In / Providers *Allow new users to sign up* ausschalten, damit sich niemand sonst registriert.
 3. **config.js:** Project URL und Publishable key (Settings → API Keys) eintragen.
 4. **GitHub Pages:** Settings → Pages → Source *GitHub Actions*. Jeder Push auf `main` testet und veröffentlicht.
