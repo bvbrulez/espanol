@@ -1,12 +1,13 @@
 // Oberfläche: Anmelden, Lernen, Test, Vokabeln
 import { addTest, addWords, deleteWord, loadTests, loadWords, sb, updateWord } from "./db.js";
 import { checkAnswer, day, next, pickTest, wordStats } from "./srs.js";
+import { PERSONS, PERSONS_DE, regular, VERBS } from "./verbs.js";
 import { BASIS } from "./words.js";
 
 const NEW_PER_DAY = 10;
 const $ = sel => document.querySelector(sel);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const S = { words: [], tests: [], learn: null, test: null, edit: null, filter: "" };
+const S = { words: [], tests: [], learn: null, test: null, edit: null, filter: "", verbQ: "", verbKind: "alle" };
 
 let toastT;
 function toast(msg) {
@@ -26,7 +27,7 @@ function speak(text) {
 }
 
 /* ---------- Navigation ---------- */
-const VIEWS = { lernen: viewLearn, test: viewTest, vokabeln: viewWords };
+const VIEWS = { lernen: viewLearn, test: viewTest, vokabeln: viewWords, verben: viewVerbs };
 const view = () => VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "lernen";
 function render() {
   for (const a of document.querySelectorAll("nav a")) a.setAttribute("aria-current", a.hash === "#" + view() ? "page" : "false");
@@ -225,6 +226,37 @@ function viewWords() {
   });
   $("#basis")?.addEventListener("click", () => emptyWords(main));
   if (!w && !q) $("#es").focus();
+}
+
+/* ---------- Verben ---------- */
+const EXAMPLE = new Map(BASIS.map(([es, , ex, exde]) => [es, { ex, exde }]));
+function viewVerbs() {
+  const main = $("main"), q = S.verbQ.toLowerCase();
+  $("#stats").textContent = `${VERBS.length} Verben`;
+  const list = VERBS.filter(v => (S.verbKind === "alle" || (S.verbKind === "unregelmäßig") === v.irregular) && (!q || v.inf.includes(q) || v.de.toLowerCase().includes(q)));
+  const model = ["hablar", "comer", "vivir"].map(inf => regular(inf).map(f => [inf.slice(0, -2), f.slice(inf.length - 2)]));
+  const chip = k => `<button type="button" class="chip" data-kind="${k}" aria-pressed="${S.verbKind === k}">${k[0].toUpperCase() + k.slice(1)}</button>`;
+  main.innerHTML = `<section class="card"><h2>Verben im Präsens</h2>
+      <p class="sub">Regelmäßige Verben: Endung -ar, -er oder -ir abschneiden und die Endung der Person anhängen.</p>
+      <table class="conj"><thead><tr><th></th><th>-ar · hablar</th><th>-er · comer</th><th>-ir · vivir</th></tr></thead>
+      <tbody>${PERSONS.map((p, i) => `<tr><th>${p.split(" / ")[0]}</th>${model.map(m => `<td lang="es">${m[i][0]}<b>${m[i][1]}</b></td>`).join("")}</tr>`).join("")}</tbody></table>
+    </section>
+    <div class="filters"><input id="vq" type="search" placeholder="Verb suchen" value="${esc(S.verbQ)}" aria-label="Verben durchsuchen">${["alle", "unregelmäßig", "regelmäßig"].map(chip).join("")}</div>
+    ${list.map(v => {
+      const reg = regular(v.inf), ex = EXAMPLE.get(v.inf);
+      return `<details class="card verb"><summary><span><b lang="es">${esc(v.inf)}</b> · ${esc(v.de)}</span>${v.irregular ? `<span class="tag">unregelmäßig</span>` : ""}</summary>
+        <table class="conj"><tbody>${v.forms.map((f, i) => `<tr><th lang="es">${PERSONS[i]}<small>${PERSONS_DE[i]}</small></th><td lang="es">${f !== reg[i] ? `<mark>${esc(f)}</mark>` : esc(f)}</td></tr>`).join("")}</tbody></table>
+        ${v.note ? `<p class="sub">${esc(v.note)}</p>` : ""}
+        ${ex ? `<p lang="es"><b>${esc(ex.ex)}</b></p><p class="sub">${esc(ex.exde)}</p>` : ""}
+        <button type="button" class="quiet" data-say="${esc(v.forms.join(", "))}">Anhören</button></details>`;
+    }).join("") || `<section class="card"><p class="sub">Kein Verb gefunden.</p></section>`}
+    <p class="sub">Markiert: weicht von der Regel ab.</p>`;
+  $("#vq").addEventListener("input", e => {
+    S.verbQ = e.target.value; const pos = e.target.selectionStart;
+    render(); const f = $("#vq"); f.focus(); f.setSelectionRange(pos, pos);
+  });
+  for (const b of document.querySelectorAll("[data-kind]")) b.addEventListener("click", () => { S.verbKind = b.dataset.kind; render(); });
+  for (const b of document.querySelectorAll("[data-say]")) b.addEventListener("click", () => speak(b.dataset.say));
 }
 
 /* ---------- Anmeldung und Start ---------- */

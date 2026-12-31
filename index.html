@@ -62,13 +62,31 @@ input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px
 .bars{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
 .bars li{display:grid;grid-template-columns:3.5em 1fr 3.5em;align-items:center;gap:8px;font-size:14px}
 .bars b{text-align:right}
+.conj{width:100%;border-collapse:collapse;margin:12px 0;font-size:16px}
+.conj th,.conj td{text-align:left;padding:6px 8px 6px 0;border-top:1px solid var(--line);vertical-align:top}
+.conj thead th{border:0;color:var(--sub);font-weight:600;font-size:14px}
+.conj tbody th{font-weight:400;color:var(--sub);width:45%}
+.conj small{display:block;font-size:13px}
+.conj b{color:var(--red)}
+mark{background:light-dark(#fbe3a3,#5a4510);color:inherit;border-radius:4px;padding:0 3px}
+.verb{padding:0}
+.verb summary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 24px;cursor:pointer;min-height:56px}
+.verb[open] summary{border-bottom:1px solid var(--line)}
+.verb>:not(summary){margin-inline:24px}
+.verb>.quiet{margin-bottom:16px}
+.tag{flex:none;font-size:13px;color:var(--red);border:1px solid currentColor;border-radius:99px;padding:1px 8px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.filters input{flex:1 1 200px}
+.chip{border-radius:99px;min-height:44px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+nav{overflow-x:auto}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;max-width:calc(100% - 32px)}
 #logout{min-height:32px;font-size:14px;background:none}
 </style>
 </head>
 <body>
 <header><h1>Espa<span>ñ</span>ol</h1><span class="sub" id="stats"></span><button type="button" id="logout" hidden>Abmelden</button></header>
-<nav><a href="#lernen">Lernen</a><a href="#test">Test</a><a href="#vokabeln">Vokabeln</a></nav>
+<nav><a href="#lernen">Lernen</a><a href="#test">Test</a><a href="#vokabeln">Vokabeln</a><a href="#verben">Verben</a></nav>
 <main><p class="sub">Lädt …</p></main>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="app.js"></script>
