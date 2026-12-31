@@ -568,7 +568,7 @@ test("Ein laufendes Quiz gehört zu seiner Ansicht: Wechsel beendet es", async (
 });
 
 test("Zeiten: Wochentage, Monate, Jahreszeiten, Tageszeiten, Uhrzeit, Datum mit Hinweisen", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2026-12-31T14:32:00"));
+  await page.clock.setFixedTime(new Date("2026-12-31T14:32:00+01:00")) // mit Zeitzone: der Testbrowser läuft auf Europe/Berlin, GitHub auf UTC;
   await open(page, "#zeiten");
   await expect(page.locator("#tage tbody tr")).toHaveCount(7);
   await expect(page.locator("#monate tbody tr")).toHaveCount(12);
