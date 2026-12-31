@@ -131,3 +131,51 @@ test("Keine Fehler in der Konsole beim Durchklicken aller Bereiche", async ({ pa
   }
   expect(errors).toEqual([]);
 });
+
+// Spracherkennung nachgebildet: liefert beim Start die Varianten aus window.__heard
+const fakeSpeech = heard => {
+  window.__heard = heard;
+  window.webkitSpeechRecognition = window.SpeechRecognition = class {
+    start() {
+      window.__srLang = this.lang;
+      setTimeout(() => {
+        if (window.__heard === "no-speech") { this.onerror?.({ error: "no-speech" }); }
+        else { const r = window.__heard.map(t => ({ transcript: t })); this.onresult?.({ results: [r] }); }
+        this.onend?.();
+      }, 50);
+    }
+    stop() { this.onend?.(); }
+    abort() { this.onerror?.({ error: "aborted" }); this.onend?.(); }
+  };
+};
+
+test("Test per Sprache: Mikrofon hört Spanisch, richtige Variante zählt", async ({ page }) => {
+  await page.addInitScript(fakeSpeech, ["el gato", "el pato"]);
+  await open(page, "#test", { words: [["el pato", "die Ente"]] });
+  await page.getByRole("button", { name: "Test starten" }).click();
+  await page.getByRole("button", { name: "Antwort sprechen" }).click();
+  await expect(page.locator(".verdict")).toContainText("Richtig");
+  await expect(page.getByLabel("Auf Spanisch")).toHaveValue("el pato");
+  expect(await page.evaluate(() => window.__srLang)).toBe("es-ES");
+  await expect(page.getByRole("button", { name: "Antwort sprechen" })).toHaveCount(0); // nach dem Prüfen weg
+});
+
+test("Test per Sprache: falsch Gehörtes ist falsch, Stille gibt einen Hinweis", async ({ page }) => {
+  await page.addInitScript(fakeSpeech, "no-speech");
+  await open(page, "#test", { words: [["el perro", "der Hund"]] });
+  await page.getByRole("button", { name: "Test starten" }).click();
+  await page.getByRole("button", { name: "Antwort sprechen" }).click();
+  await expect(page.locator("#toast")).toContainText("Nichts gehört");
+  await expect(page.locator(".verdict")).toHaveCount(0);
+  await page.evaluate(() => { window.__heard = ["el gato"]; });
+  await page.getByRole("button", { name: "Antwort sprechen" }).click();
+  await expect(page.locator(".verdict")).toContainText("Leider falsch");
+});
+
+test("Ohne Spracherkennung im Browser gibt es nur das Eintippen", async ({ page }) => {
+  await page.addInitScript(() => { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; });
+  await open(page, "#test", { words: [["el perro", "der Hund"]] });
+  await page.getByRole("button", { name: "Test starten" }).click();
+  await expect(page.getByLabel("Auf Spanisch")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Antwort sprechen" })).toHaveCount(0);
+});

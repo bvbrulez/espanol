@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkAnswer, day, next, pickTest, wordStats } from "../../srs.js";
+import { checkAnswer, day, next, pickHeard, pickTest, wordStats } from "../../srs.js";
 
 test("Abstände: Gut 1 → 3 → 8 Tage, Nochmal heute, Faktor nie unter 1,3", () => {
   assert.equal(next(undefined, 2).interval, 1);
@@ -84,4 +84,12 @@ test("Testauswahl: zuletzt falsch schlägt nie getestet, gut gekonnte nur als St
   assert.ok(ids.filter(id => id >= 20).length >= 7);
   assert.ok(ids.filter(id => id >= 5 && id < 20).length <= 3);
   assert.deepEqual(pickTest([], []), []);
+});
+
+test("Gesprochene Antwort: richtige Variante gewinnt, sonst die wahrscheinlichste", () => {
+  assert.equal(pickHeard(["la manzanas", "la manzana"], "la manzana"), "la manzana");
+  assert.equal(pickHeard([" Hola ", "ola"], "hola"), "Hola");
+  assert.equal(pickHeard(["el gato", "el pato"], "el perro"), "el gato");
+  assert.equal(pickHeard(["", "  "], "el perro"), "");
+  assert.equal(pickHeard([], "el perro"), "");
 });

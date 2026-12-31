@@ -8,7 +8,8 @@ Live: https://bvbrulez.github.io/espanol/
 
 - **Lernen:** Karte zeigt das spanische Wort mit Beispielsatz, „Antwort zeigen“ deckt die Übersetzung auf. Bewertung *Nochmal / Schwer / Gut / Leicht* bestimmt, wann das Wort wiederkommt (1 → 3 → 8 Tage …). Höchstens 10 neue Wörter pro Tag, mehr auf Wunsch. Vorlesen über die Sprachausgabe des Geräts. Tastatur: Leertaste deckt auf, 1–4 bewertet.
 - **Vokabeln:** Eingabemaske für Spanisch, Deutsch und optional einen Beispielsatz. Nach dem Speichern bleibt sie offen für das nächste Wort. Mehrere richtige Antworten mit Komma trennen („el niño, la niña“). Antippen in der Liste zum Ändern oder Löschen. Beim ersten Start lässt sich das Startpaket (177 Wörter aus `words.js`: eigene Duolingo-Liste mit Artikeln, Akzenten und Beispielsätzen) übernehmen.
-- **Test:** 15 Wörter, Deutsch → Spanisch, Antwort eintippen. Artikel, Groß-/Kleinschreibung und Satzzeichen zählen nicht; fehlt nur ein Akzent, ist es richtig mit Hinweis. Zuerst kommen Wörter, die zuletzt falsch waren oder noch nie getestet wurden, dazu 3 zufällige. Danach: Ergebnis, falsche Wörter, Verlauf der letzten 10 Tests und häufigste Fehler.
+- **Test:** 15 Wörter, Deutsch → Spanisch, Antwort eintippen oder sprechen. Artikel, Groß-/Kleinschreibung und Satzzeichen zählen nicht; fehlt nur ein Akzent, ist es richtig mit Hinweis. Zuerst kommen Wörter, die zuletzt falsch waren oder noch nie getestet wurden, dazu 3 zufällige. Danach: Ergebnis, falsche Wörter, Verlauf der letzten 10 Tests und häufigste Fehler.
+  - **Sprechen:** Mikrofon-Knopf neben dem Eingabefeld antippen und das Wort auf Spanisch sagen; das Gehörte erscheint im Feld und wird sofort geprüft. Die Spracherkennung des Browsers (Web Speech API, `es-ES`) liefert bis zu 5 Varianten; ist eine davon richtig, zählt die Antwort (`pickHeard` in `srs.js`). Geht in Chrome, Edge und Safari (iPhone ab iOS 14.5) und braucht beim ersten Mal die Erlaubnis fürs Mikrofon. Chrome schickt die Aufnahme dafür an Google, Safari an Apple. In Browsern ohne Spracherkennung (z. B. Firefox) fehlt der Knopf, Eintippen geht immer.
 - **Verben:** 50 häufige Verben im Präsens mit allen sechs Personen (yo … ellos), Beispielsatz und Hinweis, was unregelmäßig ist. Regelmäßige Formen werden nach den Mustern -ar/-er/-ir gebildet; abweichende Formen sind markiert. Filter *Alle / Unregelmäßig / Regelmäßig* und Suche.
 - **Kopfzeile:** zeigt die E-Mail des angemeldeten Kontos und *Abmelden*.
 - **Dunkelmodus:** Schalter 🌙 in der Kopfzeile. Ohne Wahl folgt die App der Systemeinstellung; die Wahl wird im Browser gespeichert (`localStorage`, Schlüssel `theme`) und gilt nur auf diesem Gerät.
@@ -20,7 +21,7 @@ Live: https://bvbrulez.github.io/espanol/
 ```
 index.html   Gerüst, Styles, Hell/Dunkel-Umschaltung (läuft vor dem ersten Zeichnen)
 app.js       Oberfläche (Anmelden, Lernen, Test, Vokabeln, Verben, Installieren)
-srs.js       Lernlogik ohne DOM: Abstände, Antwortprüfung, Testauswahl (getestet)
+srs.js       Lernlogik ohne DOM: Abstände, Antwortprüfung, gesprochene Antwort, Testauswahl (getestet)
 db.js        Supabase-Zugriff (Bibliothek vom CDN, kein Build-Schritt)
 words.js     Startpaket (eigene Wortliste)
 verbs.js     Verben im Präsens: Regel und unregelmäßige Formen (getestet)
@@ -49,7 +50,7 @@ npm run test:e2e                     # Browser-Tests; startet selbst einen Serve
 python3 -m http.server 8000          # lokal ansehen: http://localhost:8000 (echte Supabase-Daten)
 ```
 
-Die Browser-Tests laufen ohne Supabase: `tests/e2e/fake-db.js` ersetzt `db.js` und hält alles im Speicher. Anmelden klappt dort mit jeder E-Mail und dem Passwort `richtig`.
+Die Browser-Tests laufen ohne Supabase: `tests/e2e/fake-db.js` ersetzt `db.js` und hält alles im Speicher. Anmelden klappt dort mit jeder E-Mail und dem Passwort `richtig`. Die Spracherkennung wird in den Tests ebenfalls nachgebildet.
 
 Die GitHub Action führt vor jeder Veröffentlichung beide Testarten aus. Schlägt ein Test fehl, bleibt die alte Seite online.
 

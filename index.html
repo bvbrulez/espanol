@@ -148,6 +148,11 @@ mark{background:color-mix(in srgb,var(--sun) 28%,transparent);color:inherit;bord
 .filters input{flex:1 1 220px}
 .chip{border-radius:99px;min-height:44px;padding-inline:18px;background:var(--card);box-shadow:0 0 0 .5px var(--line)}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
+.answer-row{display:flex;gap:8px;margin-top:6px}
+.mic{flex:none;width:50px;min-height:50px;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
+.mic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.mic[aria-pressed=true]{color:#fff;background:#d62f1f;animation:listen 1.2s ease-in-out infinite}
+@keyframes listen{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--red) 25%,transparent)}}
 #toast{position:fixed;z-index:20;left:50%;bottom:calc(var(--tabbar) + 16px);transform:translateX(-50%);max-width:calc(100% - 32px);padding:12px 20px;border-radius:99px;
   font-weight:600;font-size:.9375rem;color:var(--ink);background:var(--bar);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
   box-shadow:0 8px 30px rgb(0 0 0/.18),0 0 0 .5px var(--line)}

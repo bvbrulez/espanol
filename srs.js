@@ -37,6 +37,12 @@ export function checkAnswer(given, expected) {
   return { ok: false, accent: false };
 }
 
+/** Gesprochene Antwort: aus den Varianten der Spracherkennung die erste richtige, sonst die wahrscheinlichste. */
+export function pickHeard(alternatives, expected) {
+  const alts = alternatives.map(a => String(a).trim()).filter(Boolean);
+  return alts.find(a => checkAnswer(a, expected).ok) ?? alts[0] ?? "";
+}
+
 /** Testergebnisse je Wort aus allen Tests: { tested, wrong, lastOk }. tests: älteste zuerst. */
 export function wordStats(tests) {
   const by = new Map();

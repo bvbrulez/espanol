@@ -1,6 +1,6 @@
 // Oberfläche: Anmelden, Lernen, Test, Vokabeln
 import { addTest, addWords, deleteWord, loadTests, loadWords, sb, updateWord } from "./db.js";
-import { checkAnswer, day, next, pickTest, wordStats } from "./srs.js";
+import { checkAnswer, pickHeard, day, next, pickTest, wordStats } from "./srs.js";
 import { PERSONS, PERSONS_DE, regular, VERBS } from "./verbs.js";
 import { BASIS } from "./words.js";
 
@@ -128,7 +128,9 @@ function viewTest() {
     <div class="track"><i style="width:${T.i / T.list.length * 100}%"></i></div>
     <p class="de big">${esc(w.de)}</p>
     <form id="answer" autocomplete="off">
-      <label class="f">Auf Spanisch<input id="given" lang="es" autocapitalize="off" autocorrect="off" spellcheck="false" ${c ? "readonly" : ""} value="${esc(c?.given || "")}"></label>
+      <label class="f" for="given">Auf Spanisch${SR && !c ? " – tippen oder sprechen" : ""}</label>
+      <div class="answer-row"><input id="given" lang="es" autocapitalize="off" autocorrect="off" spellcheck="false" ${c ? "readonly" : ""} value="${esc(c?.given || "")}">
+        ${SR && !c ? `<button type="button" class="mic" id="mic" aria-label="Antwort sprechen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>` : ""}</div>
       ${c ? `<p class="verdict ${c.ok ? "ok" : "no"}">${c.ok ? (c.accent ? "Richtig, achte auf die Akzente: " : "Richtig: ") : "Leider falsch. Richtig: "}<b lang="es">${esc(w.es)}</b></p>` : ""}
       <button type="submit" class="primary wide">${c ? (T.i + 1 < T.list.length ? "Weiter" : "Ergebnis ansehen") : "Prüfen"}</button>
     </form>
@@ -148,8 +150,25 @@ function viewTest() {
     try { S.tests.push(await addTest(T.answers)); T.done = true; render(); }
     catch (x) { T.i--; fail(x); } // Antworten bleiben; „Ergebnis ansehen“ versucht es erneut
   });
-  $("#quit").addEventListener("click", () => { S.test = null; render(); });
+  $("#mic")?.addEventListener("click", e => listen(e.currentTarget, alts => { inp.value = pickHeard(alts, w.es); $("#answer").requestSubmit(); }));
+  $("#quit").addEventListener("click", () => { rec?.abort(); S.test = null; render(); });
   (c ? $("#answer button") : inp).focus();
+}
+
+// Spracherkennung (Chrome, Edge, Safari); fehlt sie, gibt es nur das Eintippen.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function listen(btn, done) {
+  if (rec) return rec.stop(); // zweites Tippen beendet das Zuhören
+  rec = new SR();
+  rec.lang = "es-ES"; rec.maxAlternatives = 5; rec.interimResults = false;
+  btn.setAttribute("aria-pressed", "true");
+  rec.onresult = e => done([...e.results[0]].map(a => a.transcript));
+  rec.onerror = e => e.error !== "aborted" && toast(e.error === "not-allowed" || e.error === "service-not-allowed" ? "Bitte erlaube der Seite den Zugriff aufs Mikrofon."
+    : e.error === "no-speech" ? "Nichts gehört. Tippe aufs Mikrofon und sprich das Wort."
+    : "Die Spracherkennung klappt gerade nicht. Tipp die Antwort ein.");
+  rec.onend = () => { rec = null; btn.setAttribute("aria-pressed", "false"); };
+  try { rec.start(); } catch (x) { rec = null; btn.setAttribute("aria-pressed", "false"); fail(x); }
 }
 
 function result(main, T) {
