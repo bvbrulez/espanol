@@ -238,7 +238,12 @@ function viewLogin() {
   $("#login").addEventListener("submit", async e => {
     e.preventDefault();
     const { error } = await sb.auth.signInWithPassword({ email: $("#email").value.trim(), password: $("#pw").value });
-    if (error) { const el = $("#err"); el.textContent = error.status === 429 ? "Zu viele Versuche. Warte ein paar Minuten." : "E-Mail oder Passwort stimmt nicht."; el.hidden = false; }
+    if (!error) return;
+    const el = $("#err");
+    el.textContent = error.status === 400 ? "E-Mail oder Passwort stimmt nicht."
+      : error.status === 429 ? "Zu viele Versuche. Warte ein paar Minuten."
+      : "Die Anmeldung ist gerade nicht erreichbar. Prüfe die Verbindung und lade die Seite neu.";
+    el.hidden = false;
   });
 }
 
