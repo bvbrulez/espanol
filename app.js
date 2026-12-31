@@ -26,6 +26,17 @@ function speak(text) {
   } catch (x) {}
 }
 
+/* ---------- Aufs Handy speichern ---------- */
+// Chrome/Android bietet einen eigenen Installationsdialog an; sonst (iPhone, Desktop) erklären wir den Weg.
+let installEvt = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; });
+addEventListener("appinstalled", () => { installEvt = null; toast("Gespeichert. Du findest die App jetzt auf dem Home-Bildschirm."); });
+$("#install").addEventListener("click", async () => {
+  if (installEvt) { installEvt.prompt(); await installEvt.userChoice; installEvt = null; return; }
+  $("#howto-url").textContent = location.origin + location.pathname;
+  $("#howto").showModal();
+});
+
 /* ---------- Navigation ---------- */
 const VIEWS = { lernen: viewLearn, test: viewTest, vokabeln: viewWords, verben: viewVerbs };
 const view = () => VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "lernen";
