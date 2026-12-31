@@ -182,7 +182,41 @@ dialog[open]{animation:rise .35s var(--ease)}
 dialog ol{padding-left:1.3em;margin:8px 0}
 dialog li{margin:6px 0}
 dialog code{font-size:.875rem;word-break:break-all;background:var(--fill);padding:2px 6px;border-radius:6px}
-#logout{min-height:34px;padding:6px 14px;font-size:.875rem;border-radius:99px}
+.account{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.round{min-height:34px;width:34px;padding:0;border-radius:50%;display:inline-grid;place-items:center}
+.round svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* Blatt von unten (Handy), Dialog in der Mitte (breit) */
+dialog.sheet{width:min(560px,100%);max-width:100%;max-height:92dvh;overflow:auto;overscroll-behavior:contain;padding:8px 20px calc(20px + env(safe-area-inset-bottom))}
+dialog.sheet .grab{display:grid;place-items:center;height:22px;margin:0 -20px 4px;cursor:grab;touch-action:none}
+dialog.sheet .grab i{width:38px;height:5px;border-radius:3px;background:var(--line)}
+dialog.sheet.dragging{animation:none;user-select:none}
+@media (max-width:759px){
+  dialog.sheet{margin:auto 0 0;width:100%;border-radius:22px 22px 0 0}
+  dialog.sheet[open]{animation:sheet-in .4s var(--ease)}
+}
+@media (min-width:760px){dialog.sheet .grab{display:none}}
+@keyframes sheet-in{from{transform:translateY(100%)}}
+.check{display:flex;gap:10px;align-items:center;margin:12px 0;font-size:.95rem}
+.check input{width:20px;height:20px;accent-color:var(--accent)}
+input[type=range]{padding:0;background:none;accent-color:var(--accent)}
+/* Lernkarte: antippen und wischen */
+.card.learn{position:relative;touch-action:pan-y;cursor:pointer;user-select:none;-webkit-user-select:none}
+.card.learn.shown{cursor:grab}
+.card.learn.dragging{cursor:grabbing}
+.card.learn .hint{position:absolute;top:16px;padding:4px 10px;border-radius:8px;font-weight:700;font-size:.8rem;opacity:0;pointer-events:none;color:#fff}
+/* Schild auf der Seite, die beim Wischen sichtbar bleibt */
+.card.learn .hint-l{right:16px;background:var(--bad,#ff3b30)}
+.card.learn .hint-r{left:16px;background:var(--good,#34c759)}
+.gesture{text-align:center;margin:10px 0 0;font-size:.8rem}
+/* Sonderzeichen-Leiste */
+.chars{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin:8px 0 4px;max-width:420px}
+.chars button{min-height:40px;min-width:0;padding:0;border-radius:10px;font-size:1.05rem;font-weight:500;background:var(--fill)}
+/* Meldung mit Knopf (Rückgängig) */
+#toast{display:flex;align-items:center;gap:14px}
+#toast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast button{flex:none}
+#toast[hidden]{display:none}
+#toast button{background:none;border:0;min-height:0;padding:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 /* Aufdecken: Antwort gleitet sanft herein */
 hr~*,.verdict,.verb[open]>:not(summary){animation:rise .35s var(--ease) both}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}}
@@ -199,10 +233,12 @@ hr~*,.verdict,.verb[open]>:not(summary){animation:rise .35s var(--ease) both}
 <header><h1>Espa<span>ñ</span>ol</h1>
   <div class="meta"><span class="sub" id="stats"></span><span class="sub"><span class="tag" id="net" hidden>offline</span> <span id="user"></span></span></div>
   <label class="theme">🌙<button type="button" role="switch" id="theme" aria-checked="false" aria-label="Dunkelmodus"></button></label>
-  <button type="button" id="logout" hidden>Abmelden</button></header>
+  <button type="button" class="round" id="settings" aria-label="Einstellungen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
 <nav aria-label="Bereiche"><a href="#lernen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h11a2 2 0 0 1 2 2v11"/><rect x="4" y="7" width="13" height="13" rx="2"/></svg><span>Lernen</span></a><a href="#test"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg><span>Test</span></a><a href="#vokabeln"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h10.5M9 8.5h5"/></svg><span>Vokabeln</span></a><a href="#verben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 18 4.5-12L13 18M5.8 14h5.4"/><path d="M15.5 11.5c.6-1 1.6-1.5 2.7-1.5 1.6 0 2.8 1 2.8 2.7V18m0-3.2c-.7-.4-1.6-.6-2.5-.6-1.5 0-2.8.7-2.8 2.1 0 1.2 1 1.9 2.1 1.9 1.4 0 2.6-.8 3.2-2"/></svg><span>Verben</span></a></nav>
 <main><p class="sub">Lädt …</p></main>
 <footer><button type="button" id="install"><img src="icons/icon.svg" alt="">Aufs Handy speichern</button><p class="sub" id="version"></p></footer>
+<dialog id="sheet" class="sheet"></dialog>
 <dialog id="howto" aria-labelledby="howto-h">
   <h2 id="howto-h">Aufs Handy speichern</h2>
   <p class="sub">Dann startet die App wie eine richtige App vom Home-Bildschirm.</p>

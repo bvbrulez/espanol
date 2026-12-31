@@ -6,19 +6,26 @@ Live: https://bvbrulez.github.io/espanol/
 
 ## Funktionen
 
-- **Lernen:** Karte zeigt das spanische Wort mit Beispielsatz, „Antwort zeigen“ deckt die Übersetzung auf. Bewertung *Nochmal / Schwer / Gut / Leicht* bestimmt, wann das Wort wiederkommt (1 → 3 → 8 Tage …). Höchstens 10 neue Wörter pro Tag, mehr auf Wunsch. Vorlesen über die Sprachausgabe des Geräts. Tastatur: Leertaste deckt auf, 1–4 bewertet.
+- **Lernen:** Karte zeigt das spanische Wort mit Beispielsatz (oder zuerst Deutsch, siehe Einstellungen). Karte antippen oder „Antwort zeigen“ deckt auf. Bewertung *Nochmal / Schwer / Gut / Leicht* bestimmt, wann das Wort wiederkommt (1 → 3 → 8 Tage …). Neue Wörter pro Tag: 10 (einstellbar), mehr auf Wunsch. Vorlesen über die Sprachausgabe des Geräts. Tastatur: Leertaste deckt auf, 1–4 bewertet.
+  - **Wischen:** aufgedeckte Karte nach rechts wischen = *Gut*, nach links = *Nochmal*. Die Karte folgt dem Finger; losgelassen fliegt sie hinaus, wenn sie mit ihrem Schwung über knapp die halbe Kartenbreite hinaus landen würde, sonst federt sie zurück. Senkrecht wischen scrollt die Seite wie gewohnt.
+  - **Rückgängig:** Nach jeder Bewertung zeigt die Meldung 5 Sekunden lang „Rückgängig“. Das stellt den alten Lernstand wieder her, legt die Karte wieder nach vorn und zieht die Karte vom Tagesziel ab.
   - **Aussprache üben:** 🎤 auf der Karte, Wort sprechen; die App zeigt, was sie verstanden hat, und ob es passt.
   - **Tagesziel und Serie:** Karte über dem Lernstapel: 🔥 Tage in Folge (ein Tag zählt, wenn Karten bewertet oder ein Test gemacht wurde; heute zählt erst, wenn etwas passiert ist) und Tagesziel 20 Karten mit Fortschrittsbalken. Gespeichert in der Tabelle `activity`.
-- **Vokabeln:** Eingabemaske für Spanisch, Deutsch, optional Beispielsatz, Übersetzung und Thema (Vorschläge aus den vorhandenen Themen). Nach dem Speichern bleibt sie offen für das nächste Wort. Mehrere richtige Antworten mit Komma trennen („el niño, la niña“). Antippen in der Liste zum Ändern oder Löschen; die Suche findet auch Themen.
+- **Vokabeln:** Eingabemaske für Spanisch, Deutsch, optional Beispielsatz, Übersetzung und Thema (Vorschläge aus den vorhandenen Themen). Nach dem Speichern bleibt sie offen für das nächste Wort. Mehrere richtige Antworten mit Komma trennen („el niño, la niña“). Die Suche findet auch Themen.
+  - **Ändern und Löschen:** Wort in der Liste antippen. Auf dem Handy öffnet sich ein Blatt von unten (am Griff nach unten wegziehen oder *Abbrechen* schließt es), am Computer ein Dialog. Die Liste bleibt dabei an ihrer Stelle.
   - **Mehrere auf einmal einfügen:** eine Vokabel pro Zeile, `Spanisch; Deutsch; Beispielsatz; Übersetzung; Thema` (oder Tab-getrennt aus einer Tabelle). Zeilen ohne Spanisch oder Deutsch werden gemeldet und nichts übernommen; was schon in der Liste steht, wird übersprungen.
   - **Startpaket:** 177 Wörter aus `words.js` (eigene Duolingo-Liste mit Artikeln, Akzenten, Beispielsätzen und Themen). Beim ersten Start komplett übernehmen; kommen später Wörter ins Startpaket, bietet die Liste „N neue Wörter aus dem Startpaket übernehmen“ an. Gelöschte Startpaket-Wörter werden dabei wieder angeboten.
   - **Sicherung:** Vokabeln und Testergebnisse als CSV herunterladen (Semikolon, UTF-8, für Excel).
 - **Test:** 15 Wörter, Deutsch → Spanisch, Antwort eintippen oder sprechen. Wahlweise nur ein Thema. Artikel, Groß-/Kleinschreibung und Satzzeichen zählen nicht; fehlt nur ein Akzent, ist es richtig mit Hinweis. Hat ein anderes eigenes Wort dieselbe deutsche Bedeutung (gefragt „die Freundin“, geantwortet *la amiga* statt *la novia*), zählt das als richtig mit Hinweis auf das gesuchte Wort. Zuerst kommen Wörter, die zuletzt falsch waren oder noch nie getestet wurden, dazu 3 zufällige. Danach: Ergebnis, falsche Wörter, Verlauf der letzten 10 Tests und häufigste Fehler.
+  - **Sonderzeichen:** Unter dem Eingabefeld (auch im Verbtest) eine Leiste mit á é í ó ú ñ ü ¿ ¡; ein Tipp setzt das Zeichen an der Cursorposition ein, die Tastatur bleibt offen.
+  - **Automatisch weiter:** Ist die Antwort richtig (ohne Akzent-Hinweis), geht es nach gut einer Sekunde zur nächsten Frage. Bei falschen Antworten oder Hinweisen bleibt die Frage stehen. Abschaltbar in den Einstellungen.
+  - **Vibration:** kurz bei richtig, doppelt bei falsch (Test und Verbtest). Nur auf Android; Safari auf dem iPhone erlaubt Webseiten keine Vibration. Abschaltbar.
   - **Sprechen:** Mikrofon-Knopf neben dem Eingabefeld antippen und das Wort auf Spanisch sagen; das Gehörte erscheint im Feld und wird sofort geprüft. Die Spracherkennung des Browsers (Web Speech API, `es-ES`) liefert bis zu 5 Varianten; ist eine davon richtig, zählt die Antwort (`pickHeard` in `srs.js`). Geht in Chrome, Edge und Safari (iPhone ab iOS 14.5) und braucht beim ersten Mal die Erlaubnis fürs Mikrofon. Chrome schickt die Aufnahme dafür an Google, Safari an Apple. In Browsern ohne Spracherkennung (z. B. Firefox) fehlt der Knopf, Eintippen geht immer.
 - **Verben:** 50 häufige Verben mit allen sechs Personen (yo … ellos) in drei Zeiten: **Präsens**, **Perfekt** (*haber* + Partizip, unregelmäßige Partizipien wie *hecho*, *dicho*, *visto* markiert) und **Futur mit ir a** (*voy a hablar*). Im Präsens Beispielsatz und Hinweis, was unregelmäßig ist. Filter *Alle / Unregelmäßig / Regelmäßig* und Suche.
   - **Verbtest:** 10 Fragen in der gewählten Zeit („tener · nosotros → tenemos“), Antwort eintippen, am Ende das Ergebnis. Wird nicht gespeichert.
 - **Offline:** Ein Service Worker (`sw.js`) hält die App und die Supabase-Bibliothek im Gerät (immer zuerst das Netz, ohne Netz der gespeicherte Stand). Wörter, Tests und Aktivität werden zusätzlich im Browser gespeichert. Ohne Netz: Lernen, Tests und Verben gehen mit dem gespeicherten Stand; Bewertungen, Testergebnisse und Tagesaktivität warten in einer Warteschlange (`outbox.js`, `localStorage`) und werden gesendet, sobald wieder Netz da ist („N Änderungen übertragen“). Neue Vokabeln anlegen, löschen und das Startpaket übernehmen brauchen eine Verbindung. In der Kopfzeile steht dann „offline“. Gilt ab dem zweiten Öffnen auf dem Gerät.
-- **Kopfzeile:** zeigt die E-Mail des angemeldeten Kontos und *Abmelden*.
+- **Kopfzeile:** zeigt die E-Mail des angemeldeten Kontos, den Dunkelmodus-Schalter und ⚙︎ für die Einstellungen.
+- **Einstellungen (⚙︎):** Tagesziel, neue Wörter pro Tag, Lernrichtung (Spanisch → Deutsch oder umgekehrt), Stimme (Spanien oder Lateinamerika, gilt auch für die Spracherkennung), Sprechtempo, automatisch weiter im Test, Vibration. Gespeichert im Browser (`localStorage`, Schlüssel `settings`, geprüft in `settings.js`), gelten also nur auf diesem Gerät. Unten: angemeldetes Konto und *Abmelden*.
 - **Dunkelmodus:** Schalter 🌙 in der Kopfzeile. Ohne Wahl folgt die App der Systemeinstellung; die Wahl wird im Browser gespeichert (`localStorage`, Schlüssel `theme`) und gilt nur auf diesem Gerät.
 - **Design:** Apple-Stil, responsiv. Handy: Tab-Leiste unten. Ab 760 px Breite: Segment-Navigation oben, Vokabeln als Formular und Liste nebeneinander, Verben im Raster. Berücksichtigt *Bewegung reduzieren*, *Transparenz reduzieren* und *Mehr Kontrast*.
 - **Version:** Der Footer zeigt Version und Zeitpunkt der veröffentlichten Fassung, z. B. „Version 1.1.0 · 31.12.2026, 18:00“ (lokal: „Version dev“).
@@ -31,6 +38,7 @@ index.html   Gerüst, Styles, Hell/Dunkel-Umschaltung (läuft vor dem ersten Zei
 app.js       Oberfläche (Anmelden, Lernen, Test, Vokabeln, Verben, Installieren)
 srs.js       Lernlogik ohne DOM: Abstände, Antwortprüfung, gleiche Bedeutung, gesprochene Antwort, Testauswahl, Sammeleingabe, Tagesserie, CSV (getestet)
 db.js        Supabase-Zugriff (Bibliothek vom CDN, kein Build-Schritt), Zwischenspeicher fürs Offline-Lernen
+settings.js  Einstellungen pro Gerät: Standardwerte, Grenzen, laden/speichern (getestet)
 outbox.js    Warteschlange für Änderungen ohne Netz (getestet)
 sw.js        Service Worker: App-Dateien offline verfügbar
 words.js     Startpaket (eigene Wortliste mit Themen)
@@ -39,7 +47,7 @@ config.js    Supabase-Adresse und öffentlicher Schlüssel
 version.js   Version und Zeitstempel; lokal "dev", beim Veröffentlichen von der Action überschrieben
 manifest.webmanifest, icons/   App-Name und Symbole für den Home-Bildschirm
 supabase/migrations/   Datenbank: Tabellen words (mit Thema), tests und activity, Zugriffsregeln
-tests/unit/  node --test: Lernlogik, Verben, Startpaket, Warteschlange, Versionsnummer
+tests/unit/  node --test: Lernlogik, Verben, Startpaket, Warteschlange, Einstellungen, Versionsnummer
 tests/e2e/   Playwright: alle Abläufe im Browser, Handy und Desktop, dazu Offline-Start mit Service Worker; fake-db.js ersetzt Supabase
 ```
 

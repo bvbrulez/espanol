@@ -4,25 +4,34 @@ import { checkAnswer, checkTest, day, next, parseBulk, pickHeard, pickTest, stre
 import { conjugate, participleIrregular, PERSONS, PERSONS_DE, regular, TENSES, verbQuestion, VERBS } from "./verbs.js";
 import { BASIS } from "./words.js";
 import { BUILT, VERSION } from "./version.js";
+import { loadSettings, saveSettings, VOICES } from "./settings.js";
 
-const NEW_PER_DAY = 10;
+let SET = loadSettings(localStorage);
 const $ = sel => document.querySelector(sel);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const S = { words: [], tests: [], activity: [], learn: null, test: null, topic: "", edit: null, filter: "", bulkOpen: false, verbQ: "", verbKind: "alle", tense: "praesens", vtest: null };
+const S = { words: [], tests: [], activity: [], learn: null, test: null, topic: "", filter: "", bulkOpen: false, verbQ: "", verbKind: "alle", tense: "praesens", vtest: null };
 
 let toastT;
-function toast(msg) {
-  const t = $("#toast"); t.textContent = msg; t.hidden = false;
-  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3000);
+/** Kurze Meldung unten; action = { label, run } zeigt einen Knopf daneben (z. B. „Rückgängig“). */
+function toast(msg, action) {
+  const t = $("#toast");
+  t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ""}`;
+  t.querySelector("button")?.addEventListener("click", () => { t.hidden = true; action.run(); });
+  t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, action ? 5000 : 3000);
 }
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Kurze Vibration bei richtig/falsch (Android; iPhone-Browser können das nicht)
+const buzz = ok => SET.vibrate && navigator.vibrate?.(ok ? 20 : [40, 60, 40]);
 const fail = x => { console.error(x); toast(x instanceof OfflineError ? "Dafür brauchst du eine Verbindung zum Internet." : "Das hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal."); };
 
 function speak(text) {
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "es-ES"; u.rate = 0.9;
-    u.voice = speechSynthesis.getVoices().find(v => v.lang.startsWith("es")) || null;
+    u.lang = SET.voice; u.rate = SET.rate;
+    const vs = speechSynthesis.getVoices();
+    u.voice = vs.find(v => v.lang.replace("_", "-") === SET.voice) || vs.find(v => v.lang.startsWith("es")) || null;
     speechSynthesis.speak(u);
   } catch (x) {}
 }
@@ -62,14 +71,13 @@ addEventListener("hashchange", () => {
 });
 
 /* ---------- Tagesziel und Serie ---------- */
-const DAILY_GOAL = 20;
 const todayCards = () => S.activity.find(a => a.day === day())?.cards || 0;
 const activeDays = () => new Set([...S.activity.filter(a => a.cards > 0).map(a => a.day), ...S.tests.map(t => day(0, new Date(t.at)))]);
 function goalCard() {
   const n = todayCards(), s = streak(activeDays());
   return `<section class="card goal"><div><b>${s ? `🔥 ${s} ${s === 1 ? "Tag" : "Tage"} in Folge` : "Heute geht's los"}</b>
-    <span class="sub">Tagesziel: ${Math.min(n, DAILY_GOAL)} von ${DAILY_GOAL} Karten${n >= DAILY_GOAL ? " ✓" : ""}</span></div>
-    <span class="track"><i style="width:${Math.min(100, n / DAILY_GOAL * 100)}%"></i></span></section>`;
+    <span class="sub">Tagesziel: ${Math.min(n, SET.goal)} von ${SET.goal} Karten${n >= SET.goal ? " ✓" : ""}</span></div>
+    <span class="track"><i style="width:${Math.min(100, n / SET.goal * 100)}%"></i></span></section>`;
 }
 function countCard() {
   const t = day();
@@ -84,7 +92,7 @@ function buildQueue() {
   const t = day();
   const due = S.words.filter(w => w.due && w.due <= t).sort(() => Math.random() - 0.5);
   const newToday = S.words.filter(w => w.learned_on === t).length;
-  const fresh = S.words.filter(w => !w.due).slice(0, Math.max(0, NEW_PER_DAY + (S.learn?.extra || 0) - newToday));
+  const fresh = S.words.filter(w => !w.due).slice(0, Math.max(0, SET.newPerDay + (S.learn?.extra || 0) - newToday));
   const queue = [...due];
   fresh.forEach((w, n) => queue.splice(Math.min(queue.length, n * 3 + 2), 0, w)); // neue zwischen die fälligen
   S.learn = { queue, shown: false, extra: S.learn?.extra || 0 };
@@ -103,16 +111,20 @@ function viewLearn() {
     $("#more")?.addEventListener("click", () => { S.learn.extra += 10; buildQueue(); render(); });
     return;
   }
-  const w = L.queue[0];
-  main.innerHTML = `${goalCard()}<section class="card">
-    <p class="word" lang="es">${esc(w.es)}</p>${w.ex ? `<p class="ex" lang="es">${esc(w.ex)}</p>` : ""}
-    <div class="btn-row"><button type="button" class="quiet" id="speak">Anhören</button>${SR ? `<button type="button" class="quiet" id="say" aria-pressed="false">🎤 Aussprache üben</button>` : ""}</div>
-    <p class="verdict" id="heard" hidden></p>
-    ${L.shown ? `<hr><p class="de">${esc(w.de)}</p>${w.exde ? `<p class="sub">${esc(w.exde)}</p>` : ""}
-      <div class="grades">${["Nochmal", "Schwer", "Gut", "Leicht"].map((l, g) => `<button type="button" data-g="${g}">${l}<small>${label(next(w, g))}</small></button>`).join("")}</div>`
-    : `<button type="button" class="primary wide" id="show">Antwort zeigen</button>`}
+  const w = L.queue[0], toDe = SET.direction === "es";
+  const front = toDe ? [w.es, w.ex, "es"] : [w.de, w.exde, "de"], back = toDe ? [w.de, w.exde, "de"] : [w.es, w.ex, "es"];
+  const tools = `<div class="btn-row"><button type="button" class="quiet" id="speak">Anhören</button>${SR ? `<button type="button" class="quiet" id="say" aria-pressed="false">🎤 Aussprache üben</button>` : ""}</div>
+    <p class="verdict" id="heard" hidden></p>`;
+  main.innerHTML = `${goalCard()}<section class="card learn${L.shown ? " shown" : ""}" id="card">
+    <span class="hint hint-l" aria-hidden="true">Nochmal</span><span class="hint hint-r" aria-hidden="true">Gut</span>
+    <p class="word" lang="${front[2]}">${esc(front[0])}</p>${front[1] ? `<p class="ex" lang="${front[2]}">${esc(front[1])}</p>` : ""}
+    ${toDe ? tools : ""}
+    ${L.shown ? `<hr><p class="de" lang="${back[2]}">${esc(back[0])}</p>${back[1] ? `<p class="sub" lang="${back[2]}">${esc(back[1])}</p>` : ""}${toDe ? "" : tools}
+      <div class="grades">${["Nochmal", "Schwer", "Gut", "Leicht"].map((l, g) => `<button type="button" data-g="${g}">${l}<small>${label(next(w, g))}</small></button>`).join("")}</div>
+      <p class="sub gesture">Wischen: ← Nochmal · Gut →</p>`
+    : `<button type="button" class="primary wide" id="show">Antwort zeigen</button><p class="sub gesture">oder Karte antippen</p>`}
   </section>`;
-  $("#speak").addEventListener("click", () => speak(w.ex ? `${w.es}. ${w.ex}` : w.es));
+  $("#speak")?.addEventListener("click", () => speak(w.ex ? `${w.es}. ${w.ex}` : w.es));
   $("#say")?.addEventListener("click", e => listen(e.currentTarget, alts => {
     const h = pickHeard(alts, w.es), ok = checkAnswer(h, w.es).ok, el = $("#heard");
     el.className = `verdict ${ok ? "ok" : "no"}`; el.hidden = false;
@@ -120,23 +132,165 @@ function viewLearn() {
   }));
   $("#show")?.addEventListener("click", reveal);
   for (const b of document.querySelectorAll("[data-g]")) b.addEventListener("click", () => grade(Number(b.dataset.g)));
-  ($("#show") || $("[data-g='2']")).focus();
+  const card = $("#card");
+  if (!L.shown) card.addEventListener("click", e => { if (!e.target.closest("button")) reveal(); });
+  else swipeable(card, dir => grade(dir > 0 ? 2 : 0));
+  ($("#show") || $("[data-g='2']")).focus({ preventScroll: true });
+}
+
+/**
+ * Karte wischen: folgt dem Finger 1:1, entscheidet beim Loslassen nach der Stelle, an der die Karte
+ * mit ihrem Schwung landen würde (wie beim Scrollen), fliegt dann hinaus oder federt zurück.
+ */
+function swipeable(card, onCommit) {
+  let x0 = null, y0 = 0, dx = 0, hist = [], active = false;
+  const hl = card.querySelector(".hint-l"), hr = card.querySelector(".hint-r");
+  const paint = x => {
+    card.style.transform = `translateX(${x}px) rotate(${reducedMotion() ? 0 : x / 25}deg)`;
+    hr.style.opacity = Math.min(1, Math.max(0, x / 90)); hl.style.opacity = Math.min(1, Math.max(0, -x / 90));
+  };
+  const reset = () => { card.style.transform = ""; hl.style.opacity = hr.style.opacity = ""; };
+  card.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || e.target.closest("button, a, input")) return;
+    x0 = e.clientX; y0 = e.clientY; dx = 0; active = false; hist = [[e.timeStamp, e.clientX]];
+  });
+  card.addEventListener("pointermove", e => {
+    if (x0 === null) return;
+    const mx = e.clientX - x0, my = e.clientY - y0;
+    if (!active) {
+      if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { x0 = null; return; } // senkrecht: die Seite scrollt
+      if (Math.abs(mx) < 10) return;                                                // erst ab 10 px entscheiden
+      active = true; card.setPointerCapture(e.pointerId); card.classList.add("dragging");
+    }
+    dx = mx; hist.push([e.timeStamp, e.clientX]); if (hist.length > 6) hist.shift();
+    paint(dx);
+  });
+  const end = cancel => () => {
+    if (x0 === null) return;
+    x0 = null;
+    if (!active) return;
+    card.classList.remove("dragging");
+    const [t1, x1] = hist[0], [t2, x2] = hist.at(-1), v = t2 > t1 ? (x2 - x1) / (t2 - t1) * 1000 : 0; // px/s
+    const landing = dx + v / 1000 * 0.998 / (1 - 0.998);
+    const dir = !cancel && Math.abs(landing) > card.offsetWidth * 0.45 ? Math.sign(landing) : 0;
+    const from = card.style.transform;
+    if (dir) {
+      card.animate([{ transform: from }, { transform: `translateX(${dir * innerWidth}px) rotate(${reducedMotion() ? 0 : dir * 12}deg)`, opacity: 0 }],
+        { duration: reducedMotion() ? 1 : 220, easing: "cubic-bezier(.3,.7,.4,1)", fill: "forwards" }).finished.then(() => onCommit(dir));
+    } else {
+      reset();
+      if (!reducedMotion()) card.animate([{ transform: from }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.9,.3,1.15)" });
+    }
+  };
+  card.addEventListener("pointerup", end(false));
+  card.addEventListener("pointercancel", end(true));
 }
 const label = n => n.interval === 0 ? "gleich" : n.interval === 1 ? "1 Tag" : n.interval < 30 ? `${n.interval} Tage` : `${Math.round(n.interval / 30)} Mon.`;
 function reveal() { S.learn.shown = true; render(); speak(S.learn.queue[0].es); }
 
 async function grade(g) {
-  const L = S.learn, w = L.queue[0];
+  const L = S.learn, w = L.queue[0], t = day();
+  if (!w || L.busy) return;
+  L.busy = true;
   for (const b of document.querySelectorAll("[data-g]")) b.disabled = true;
-  const n = next(w, g);
+  const n = next(w, g), prev = { interval: w.interval, ease: w.ease, due: w.due, learned_on: w.learned_on };
   try {
     const saved = await updateWord(w.id, { ...n, due: day(n.interval), learned_on: w.learned_on || day() });
     Object.assign(w, saved);
-  } catch (x) { fail(x); render(); return; }
+  } catch (x) { L.busy = false; fail(x); render(); return; }
+  L.busy = false;
   countCard();
+  toast(`${w.es}: ${["Nochmal", "Schwer", "Gut", "Leicht"][g]}`, { label: "Rückgängig", run: () => undoGrade(w, prev, t) });
   L.queue.shift();
   if (n.interval === 0) L.queue.splice(Math.min(L.queue.length, 3), 0, w); // „Nochmal“: ein paar Karten später wieder
   L.shown = false; render();
+}
+
+// Bewertung zurücknehmen: alter Lernstand, Karte wieder vorn, Tageszähler eins zurück
+async function undoGrade(w, prev, t) {
+  try { Object.assign(w, await updateWord(w.id, prev)); } catch (x) { return fail(x); }
+  const L = S.learn;
+  if (L) { const i = L.queue.indexOf(w); if (i >= 0) L.queue.splice(i, 1); L.queue.unshift(w); L.shown = false; }
+  const a = S.activity.find(x => x.day === t);
+  if (a?.cards > 0) { a.cards--; saveActivity(t, a.cards).catch(console.error); }
+  if (view() === "lernen") render();
+  toast("Rückgängig gemacht");
+}
+
+/* ---------- Blatt von unten (Handy) bzw. Dialog (Desktop) ---------- */
+// Lässt sich am Griff nach unten wegziehen: folgt dem Finger, schließt, wenn es mit Schwung über ein Drittel hinaus landen würde.
+function openSheet(html, bind) {
+  const d = $("#sheet");
+  d.innerHTML = `<div class="grab" aria-hidden="true"><i></i></div>${html}`;
+  d.onclose = () => { d.innerHTML = ""; d.style.transform = ""; };
+  d.setAttribute("aria-label", d.querySelector("h2")?.textContent || "");
+  d.showModal();
+  const g = d.querySelector(".grab");
+  let y0 = null, dy = 0, hist = [];
+  g.addEventListener("pointerdown", e => { y0 = e.clientY; dy = 0; hist = [[e.timeStamp, e.clientY]]; g.setPointerCapture(e.pointerId); d.classList.add("dragging"); });
+  g.addEventListener("pointermove", e => {
+    if (y0 === null) return;
+    const raw = e.clientY - y0;
+    dy = raw > 0 ? raw : -(-raw * 40) / (40 + -raw); // nach oben nur mit Widerstand
+    hist.push([e.timeStamp, e.clientY]); if (hist.length > 6) hist.shift();
+    d.style.transform = `translateY(${dy}px)`;
+  });
+  const end = () => {
+    if (y0 === null) return;
+    y0 = null; d.classList.remove("dragging");
+    const [t1, a] = hist[0], [t2, b] = hist.at(-1), v = t2 > t1 ? (b - a) / (t2 - t1) * 1000 : 0;
+    if (dy + v / 1000 * 0.998 / 0.002 > d.offsetHeight / 3) {
+      d.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(100%)" }], { duration: reducedMotion() ? 1 : 200, easing: "ease-in" }).finished.then(() => d.close());
+    } else {
+      const from = d.style.transform; d.style.transform = "";
+      if (!reducedMotion()) d.animate([{ transform: from }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.2,.9,.3,1)" });
+    }
+  };
+  g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
+  bind(d);
+  return d;
+}
+
+function openSettings() {
+  const s = SET, vib = "vibrate" in navigator;
+  openSheet(`<form id="setform"><h2>Einstellungen</h2>
+    <p class="sub">Gelten nur auf diesem Gerät.</p>
+    <div class="grid">
+      <label class="f">Tagesziel (Karten)<input id="s-goal" type="number" inputmode="numeric" min="1" max="500" value="${s.goal}"></label>
+      <label class="f">Neue Wörter pro Tag<input id="s-new" type="number" inputmode="numeric" min="0" max="100" value="${s.newPerDay}"></label>
+      <label class="f">Lernkarte zeigt zuerst<select id="s-dir"><option value="es" ${s.direction === "es" ? "selected" : ""}>Spanisch → Deutsch</option><option value="de" ${s.direction === "de" ? "selected" : ""}>Deutsch → Spanisch</option></select></label>
+      <label class="f">Stimme<select id="s-voice">${Object.entries(VOICES).map(([k, v]) => `<option value="${k}" ${s.voice === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label class="f">Sprechtempo: <output id="s-rate-out">${s.rate.toLocaleString("de-DE")}×</output><input id="s-rate" type="range" min="0.5" max="1.5" step="0.1" value="${s.rate}"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="s-auto" ${s.autoNext ? "checked" : ""}> Im Test bei richtiger Antwort automatisch weiter</label>
+    ${vib ? `<label class="check"><input type="checkbox" id="s-vib" ${s.vibrate ? "checked" : ""}> Kurz vibrieren bei richtig und falsch</label>` : ""}
+    <div class="actions"><button type="button" id="s-test">Stimme anhören</button><button type="submit" class="primary">Fertig</button></div>
+    <hr><div class="account"><p class="sub">Angemeldet als <b>${esc($("#user").textContent)}</b></p><button type="button" class="danger" id="logout">Abmelden</button></div>
+  </form>`, d => {
+    $("#logout").addEventListener("click", () => { d.close(); sb.auth.signOut(); });
+    const read = () => ({ goal: $("#s-goal").value, newPerDay: $("#s-new").value, direction: $("#s-dir").value, voice: $("#s-voice").value,
+      rate: $("#s-rate").value, autoNext: $("#s-auto").checked, vibrate: vib ? $("#s-vib").checked : SET.vibrate });
+    const form = d.querySelector("#setform");
+    form.addEventListener("input", () => { SET = saveSettings(localStorage, read()); $("#s-rate-out").textContent = `${SET.rate.toLocaleString("de-DE")}×`; });
+    $("#s-test").addEventListener("click", () => speak("Hola, ¿qué tal? Me gusta aprender español."));
+    form.addEventListener("submit", e => { e.preventDefault(); SET = saveSettings(localStorage, read()); d.close(); S.learn = null; render(); });
+  });
+}
+$("#settings").addEventListener("click", openSettings);
+
+/* ---------- Sonderzeichen für Eingabefelder ---------- */
+const charsBar = () => `<div class="chars" role="group" aria-label="Sonderzeichen">${["á", "é", "í", "ó", "ú", "ñ", "ü", "¿", "¡"].map(c => `<button type="button" data-ch="${c}">${c}</button>`).join("")}</div>`;
+function bindChars(input) {
+  for (const b of document.querySelectorAll("[data-ch]")) {
+    b.addEventListener("mousedown", e => e.preventDefault()); // Fokus (und Handy-Tastatur) bleibt im Feld
+    b.addEventListener("click", () => { input.setRangeText(b.dataset.ch, input.selectionStart, input.selectionEnd, "end"); input.focus(); });
+  }
+}
+// Nach richtiger Antwort von selbst weiter (Einstellung „Im Test automatisch weiter“)
+let autoT;
+function autoNext(form, still) {
+  clearTimeout(autoT);
+  if (SET.autoNext) autoT = setTimeout(() => still() && form.isConnected && form.requestSubmit(), 1200);
 }
 
 /* ---------- Test ---------- */
@@ -165,6 +319,7 @@ function viewTest() {
       <label class="f" for="given">Auf Spanisch${SR && !c ? " – tippen oder sprechen" : ""}</label>
       <div class="answer-row"><input id="given" lang="es" autocapitalize="off" autocorrect="off" spellcheck="false" ${c ? "readonly" : ""} value="${esc(c?.given || "")}">
         ${SR && !c ? `<button type="button" class="mic" id="mic" aria-label="Antwort sprechen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>` : ""}</div>
+      ${c ? "" : charsBar()}
       ${c ? `<p class="verdict ${c.ok ? "ok" : "no"}">${c.other ? `Auch richtig: <b lang="es">${esc(c.other)}</b> hat dieselbe Bedeutung. Gesucht war: `
         : c.ok ? (c.accent ? "Richtig, achte auf die Akzente: " : "Richtig: ") : "Leider falsch. Richtig: "}<b lang="es">${esc(w.es)}</b></p>` : ""}
       <button type="submit" class="primary wide">${c ? (T.i + 1 < T.list.length ? "Weiter" : "Ergebnis ansehen") : "Prüfen"}</button>
@@ -178,15 +333,20 @@ function viewTest() {
       T.checked = { given: inp.value.trim(), ...r };
       T.answers.push({ word_id: w.id, es: w.es, de: w.de, given: T.checked.given, ok: r.ok, accent: r.accent });
       if (r.ok) speak(w.es);
-      return render();
+      buzz(r.ok);
+      render();
+      if (r.ok && !r.accent && !r.other) autoNext($("#answer"), () => S.test === T && T.checked && T.list[T.i] === w);
+      return;
     }
+    clearTimeout(autoT);
     T.checked = null;
     if (++T.i < T.list.length) return render();
     try { S.tests.push(await addTest(T.answers)); T.done = true; render(); }
     catch (x) { T.i--; fail(x); } // Antworten bleiben; „Ergebnis ansehen“ versucht es erneut
   });
   $("#mic")?.addEventListener("click", e => listen(e.currentTarget, alts => { inp.value = pickHeard(alts, a => checkTest(a, w, S.words).ok); $("#answer").requestSubmit(); }));
-  $("#quit").addEventListener("click", () => { rec?.abort(); S.test = null; render(); });
+  $("#quit").addEventListener("click", () => { clearTimeout(autoT); rec?.abort(); S.test = null; render(); });
+  if (!c) bindChars(inp);
   (c ? $("#answer button") : inp).focus();
 }
 
@@ -196,7 +356,7 @@ let rec = null;
 function listen(btn, done) {
   if (rec) return rec.stop(); // zweites Tippen beendet das Zuhören
   rec = new SR();
-  rec.lang = "es-ES"; rec.maxAlternatives = 5; rec.interimResults = false;
+  rec.lang = SET.voice; rec.maxAlternatives = 5; rec.interimResults = false;
   btn.setAttribute("aria-pressed", "true");
   rec.onresult = e => done([...e.results[0]].map(a => a.transcript));
   rec.onerror = e => e.error !== "aborted" && toast(e.error === "not-allowed" || e.error === "service-not-allowed" ? "Bitte erlaube der Seite den Zugriff aufs Mikrofon."
@@ -261,28 +421,55 @@ function emptyWords(main) {
   $("#basis").addEventListener("click", e => addBasis(BASIS, e.target));
 }
 
+const wordFields = (w, p = "") => `<div class="grid">
+    <label class="f">Spanisch<input id="${p}es" lang="es" required maxlength="120" autocapitalize="off" spellcheck="false" placeholder="z. B. la manzana" value="${esc(w?.es)}"></label>
+    <label class="f">Deutsch<input id="${p}de" required maxlength="200" placeholder="z. B. der Apfel" value="${esc(w?.de)}"></label>
+    <label class="f">Beispielsatz (optional)<input id="${p}ex" lang="es" maxlength="300" placeholder="z. B. Como una manzana." value="${esc(w?.ex)}"></label>
+    <label class="f">Übersetzung (optional)<input id="${p}exde" maxlength="300" placeholder="z. B. Ich esse einen Apfel." value="${esc(w?.exde)}"></label>
+    <label class="f">Thema (optional)<input id="${p}topic" maxlength="40" list="topics" placeholder="z. B. Essen & Trinken" value="${esc(w?.topic)}"></label>
+  </div>`;
+// Zeile aus dem Formular lesen und auf Dubletten prüfen; null, wenn es die Vokabel schon gibt (Fehler steht dann in errEl)
+function readWord(p, w, errEl) {
+  const val = id => $("#" + p + id).value.trim().replace(/\s+/g, " ");
+  const row = { es: val("es"), de: val("de"), ex: val("ex") || null, exde: val("exde") || null, topic: val("topic") || null };
+  errEl.hidden = true;
+  if (S.words.some(x => x !== w && x.es === row.es && x.de === row.de)) { errEl.textContent = `„${row.es}“ mit dieser Bedeutung steht schon in deiner Liste.`; errEl.hidden = false; return null; }
+  return row;
+}
+function editWord(w) {
+  openSheet(`<form id="eform" autocomplete="off"><h2>Vokabel ändern</h2>${wordFields(w, "e-")}
+      <p class="err" id="e-err" hidden></p>
+      <div class="actions"><button type="button" class="danger" id="del">Löschen</button><button type="button" id="cancel">Abbrechen</button><button type="submit" class="primary">Ändern</button></div></form>`, d => {
+    const form = d.querySelector("#eform");
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const row = readWord("e-", w, $("#e-err")); if (!row) return;
+      const btn = form.querySelector("[type=submit]"); btn.disabled = true;
+      try { Object.assign(w, await updateWord(w.id, row)); d.close(); S.learn = null; toast("Geändert"); render(); }
+      catch (x) { btn.disabled = false; fail(x); }
+    });
+    $("#cancel").addEventListener("click", () => d.close());
+    $("#del").addEventListener("click", async () => {
+      if (!confirm(`„${w.es}“ löschen? Der Lernstand dieses Worts geht verloren.`)) return;
+      try { await deleteWord(w.id); S.words = S.words.filter(x => x !== w); d.close(); S.learn = null; toast("Gelöscht"); render(); }
+      catch (x) { fail(x); }
+    });
+  });
+}
+
 function viewWords() {
-  const main = $("main"), w = S.edit;
+  const main = $("main");
   $("#stats").textContent = `${S.words.length} Wörter`;
   const q = S.filter.toLowerCase();
   const list = S.words.filter(x => !q || [x.es, x.de, x.topic].some(f => f?.toLowerCase().includes(q))).slice().reverse();
   const missing = S.words.length ? missingBasis() : [];
   main.innerHTML = `<form class="card" id="wform" autocomplete="off">
-      <h2>${w ? "Vokabel ändern" : "Neue Vokabel"}</h2>
-      <div class="grid">
-        <label class="f">Spanisch<input id="es" lang="es" required maxlength="120" autocapitalize="off" spellcheck="false" placeholder="z. B. la manzana" value="${esc(w?.es)}"></label>
-        <label class="f">Deutsch<input id="de" required maxlength="200" placeholder="z. B. der Apfel" value="${esc(w?.de)}"></label>
-        <label class="f">Beispielsatz (optional)<input id="ex" lang="es" maxlength="300" placeholder="z. B. Como una manzana." value="${esc(w?.ex)}"></label>
-        <label class="f">Übersetzung (optional)<input id="exde" maxlength="300" placeholder="z. B. Ich esse einen Apfel." value="${esc(w?.exde)}"></label>
-        <label class="f">Thema (optional)<input id="topic" maxlength="40" list="topics" placeholder="z. B. Essen & Trinken" value="${esc(w?.topic)}"></label>
-      </div>
+      <h2>Neue Vokabel</h2>
+      ${wordFields()}
       <datalist id="topics">${topics().map(t => `<option value="${esc(t)}">`).join("")}</datalist>
       <p class="sub">Mehrere richtige Antworten trennst du mit Komma, z. B. „el niño, la niña“.</p>
       <p class="err" id="err" hidden></p>
-      <div class="actions">
-        ${w ? `<button type="button" class="danger" id="del">Löschen</button><button type="button" id="cancel">Abbrechen</button>` : ""}
-        <button type="submit" class="primary">${w ? "Ändern" : "Speichern"}</button>
-      </div>
+      <div class="actions"><button type="submit" class="primary">Speichern</button></div>
     </form>
     <details class="card bulk" id="bulkbox" ${S.bulkOpen ? "open" : ""}><summary>Mehrere auf einmal einfügen</summary>
       <p class="sub">Eine Vokabel pro Zeile: <i>Spanisch; Deutsch; Beispielsatz; Übersetzung; Thema</i>. Nur die ersten beiden sind Pflicht. Aus einer Tabelle kopierte Spalten gehen auch.</p>
@@ -296,23 +483,13 @@ function viewWords() {
     <section class="card"><h3>Sicherung</h3><p class="sub">Deine Daten als CSV-Datei, z. B. für Excel.</p>
       <div class="btn-row"><button type="button" id="csv-words" ${S.words.length ? "" : "disabled"}>Vokabeln als CSV</button><button type="button" id="csv-tests" ${S.tests.length ? "" : "disabled"}>Testergebnisse als CSV</button></div></section>`;
 
-  const form = $("#wform"), err = $("#err"), val = id => $("#" + id).value.trim().replace(/\s+/g, " ");
+  const form = $("#wform");
   form.addEventListener("submit", async e => {
-    e.preventDefault(); err.hidden = true;
-    const row = { es: val("es"), de: val("de"), ex: val("ex") || null, exde: val("exde") || null, topic: val("topic") || null };
-    if (S.words.some(x => x !== w && x.es === row.es && x.de === row.de)) { err.textContent = `„${row.es}“ mit dieser Bedeutung steht schon in deiner Liste.`; err.hidden = false; return; }
+    e.preventDefault();
+    const row = readWord("", null, $("#err")); if (!row) return;
     const btn = form.querySelector("[type=submit]"); btn.disabled = true;
-    try {
-      if (w) { Object.assign(w, await updateWord(w.id, row)); S.edit = null; toast("Geändert"); }
-      else { S.words.push(...await addWords([row])); toast(`Gespeichert: ${row.es}`); }
-      S.learn = null; render(); $("#es").focus(); // gleich das nächste Wort eintippen
-    } catch (x) { btn.disabled = false; fail(x); }
-  });
-  $("#cancel")?.addEventListener("click", () => { S.edit = null; render(); });
-  $("#del")?.addEventListener("click", async () => {
-    if (!confirm(`„${w.es}“ löschen? Der Lernstand dieses Worts geht verloren.`)) return;
-    try { await deleteWord(w.id); S.words = S.words.filter(x => x !== w); S.edit = null; S.learn = null; toast("Gelöscht"); render(); }
-    catch (x) { fail(x); }
+    try { S.words.push(...await addWords([row])); toast(`Gespeichert: ${row.es}`); S.learn = null; render(); $("#es").focus(); } // gleich das nächste Wort
+    catch (x) { btn.disabled = false; fail(x); }
   });
   $("#filter").addEventListener("input", e => {
     S.filter = e.target.value; const pos = e.target.selectionStart;
@@ -320,7 +497,7 @@ function viewWords() {
   });
   $("#list").addEventListener("click", e => {
     const b = e.target.closest("[data-id]"); if (!b) return;
-    S.edit = S.words.find(x => x.id === Number(b.dataset.id)); render(); scrollTo({ top: 0 }); $("#es").focus();
+    editWord(S.words.find(x => x.id === Number(b.dataset.id)));
   });
   $("#basis")?.addEventListener("click", () => emptyWords(main));
   $("#basis-more")?.addEventListener("click", e => addBasis(missing, e.target));
@@ -340,7 +517,7 @@ function viewWords() {
   });
   $("#csv-words").addEventListener("click", exportWords);
   $("#csv-tests").addEventListener("click", exportTests);
-  if (!w && !q) $("#es").focus();
+  if (!q) $("#es").focus();
 }
 
 /* ---------- Verben ---------- */
@@ -408,6 +585,7 @@ function verbTest(main) {
     <p class="sub">${esc(q.de)} · ${PERSONS_DE[q.p]}</p>
     <form id="vanswer" autocomplete="off">
       <label class="f">Form auf Spanisch<input id="vgiven" lang="es" autocapitalize="off" autocorrect="off" spellcheck="false" ${c ? "readonly" : ""} value="${esc(c?.given || "")}"></label>
+      ${c ? "" : charsBar()}
       ${c ? `<p class="verdict ${c.ok ? "ok" : "no"}">${c.ok ? (c.accent ? "Richtig, achte auf die Akzente: " : "Richtig: ") : "Leider falsch. Richtig: "}<b lang="es">${esc(q.answer)}</b></p>` : ""}
       <button type="submit" class="primary wide">${c ? (V.i + 1 < V.qs.length ? "Weiter" : "Ergebnis ansehen") : "Prüfen"}</button>
     </form>
@@ -415,11 +593,18 @@ function verbTest(main) {
   const inp = $("#vgiven");
   $("#vanswer").addEventListener("submit", e => {
     e.preventDefault();
-    if (!V.checked) { const r = checkAnswer(inp.value, q.answer); V.checked = { given: inp.value.trim(), ...r }; if (r.ok) { V.right++; speak(q.answer); } }
-    else { V.checked = null; V.i++; }
+    if (!V.checked) {
+      const r = checkAnswer(inp.value, q.answer); V.checked = { given: inp.value.trim(), ...r };
+      if (r.ok) { V.right++; speak(q.answer); }
+      buzz(r.ok); render();
+      if (r.ok && !r.accent) autoNext($("#vanswer"), () => S.vtest === V && V.checked && V.qs[V.i] === q);
+      return;
+    }
+    clearTimeout(autoT); V.checked = null; V.i++;
     render();
   });
-  $("#vquit").addEventListener("click", () => { S.vtest = null; render(); });
+  $("#vquit").addEventListener("click", () => { clearTimeout(autoT); S.vtest = null; render(); });
+  if (!c) bindChars(inp);
   (c ? $("#vanswer button") : inp).focus();
 }
 
@@ -450,8 +635,7 @@ async function start() {
   const offlineOnly = !session && !navigator.onLine && hasCache();
   if (!session && !offlineOnly) return viewLogin();
   $("#user").textContent = session?.user.email || "";
-  $("#logout").hidden = !session;
-  $("#logout").addEventListener("click", () => sb.auth.signOut());
+  $("#settings").hidden = !session;
   if (session) await sync().catch(console.error); // Offline Gelerntes zuerst senden
   try { [S.words, S.tests, S.activity] = await Promise.all([loadWords(), loadTests(), loadActivity()]); }
   catch (x) { $("main").innerHTML = `<section class="card"><p class="err">Deine Vokabeln sind gerade nicht erreichbar. Lade die Seite in ein paar Minuten neu.</p></section>`; return console.error(x); }

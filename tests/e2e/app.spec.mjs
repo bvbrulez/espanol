@@ -15,6 +15,8 @@ test("Anmeldung: falsches Passwort meldet Fehler, richtiges meldet an und zeigt 
   await page.getByLabel("Passwort").fill("richtig");
   await page.getByRole("button", { name: "Anmelden" }).click();
   await expect(page.locator("#user")).toHaveText("bvb@example.com");
+  await page.getByRole("button", { name: "Einstellungen" }).click();
+  await expect(page.getByRole("dialog", { name: "Einstellungen" })).toContainText("Angemeldet als bvb@example.com");
   await page.getByRole("button", { name: "Abmelden" }).click();
   await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
   await expect(page.locator("#user")).toHaveText("");
@@ -55,12 +57,22 @@ test("Vokabeln: anlegen, Dublette ablehnen, ändern, löschen", async ({ page })
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.locator("#err")).toContainText("steht schon in deiner Liste");
   await page.getByRole("button", { name: /la manzana/ }).click();
-  await page.getByLabel("Deutsch").fill("der Apfel, die Äpfel");
-  await page.getByRole("button", { name: "Ändern" }).click();
+  const sheet = page.getByRole("dialog", { name: "Vokabel ändern" });
+  await sheet.getByLabel("Deutsch").fill("der Hund");
+  await sheet.getByLabel("Spanisch").fill("el perro");
+  await sheet.getByRole("button", { name: "Ändern" }).click();
+  await expect(sheet.locator("#e-err")).toContainText("steht schon in deiner Liste");
+  await sheet.getByLabel("Spanisch").fill("la manzana");
+  await sheet.getByLabel("Deutsch").fill("der Apfel, die Äpfel");
+  await sheet.getByRole("button", { name: "Ändern" }).click();
+  await expect(sheet).toBeHidden();
   await expect(page.getByRole("button", { name: /der Apfel, die Äpfel/ })).toBeVisible();
+  await page.getByRole("button", { name: /la manzana/ }).click();
+  await sheet.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(sheet).toBeHidden();
   page.once("dialog", d => d.accept());
   await page.getByRole("button", { name: /la manzana/ }).click();
-  await page.getByRole("button", { name: "Löschen" }).click();
+  await sheet.getByRole("button", { name: "Löschen" }).click();
   await expect(page.getByRole("button", { name: /la manzana/ })).toHaveCount(0);
   await page.getByRole("searchbox").fill("hund");
   await expect(page.locator("#list li")).toHaveCount(1);
@@ -320,4 +332,103 @@ test("Offline: App startet ohne Netz aus dem Speicher des Service Workers", asyn
   await expect(page.locator(".word")).toHaveText("la casa");
   await expect(page.locator("#net")).toBeVisible();
   await ctx.close();
+});
+
+/* ---------- Bedienung aus Version 1.2 ---------- */
+
+// Karte mit der Maus wischen (Pointer Events wie am Handy)
+// slow: langsam ziehen (ohne Schwung), sonst wirft auch ein kurzer Zug die Karte
+async function swipe(page, dx, slow = false) {
+  const b = await page.locator("#card").boundingBox();
+  const y = b.y + 40, x = b.x + b.width / 2;
+  await page.mouse.move(x, y); await page.mouse.down();
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(x + dx * i / 8, y); if (slow) await page.waitForTimeout(40); }
+  await page.mouse.up();
+}
+
+test("Lernkarte: antippen deckt auf, nach rechts wischen = Gut, nach links = Nochmal, kurz zurück = nichts", async ({ page }) => {
+  await open(page, "#lernen", { words: WORDS });
+  await page.locator("#card .word").click();
+  await expect(page.locator("#card .de")).toHaveText("das Haus");
+  await swipe(page, 40, true); // zu kurz und langsam: federt zurück
+  await expect(page.locator("#card .de")).toHaveText("das Haus");
+  expect(await page.evaluate(() => __db.words[0].interval)).toBe(0);
+  await swipe(page, 300);
+  await expect(page.locator(".word")).toHaveText("el perro");
+  expect(await page.evaluate(() => __db.words[0].interval)).toBe(1);
+  await page.locator("#card").click();
+  await swipe(page, -300);
+  await expect(page.locator(".word")).toHaveText("la sandía");
+  expect(await page.evaluate(() => __db.words[1].interval)).toBe(0);
+});
+
+test("Bewertung rückgängig: Lernstand und Tagesziel wie vorher, Karte wieder vorn", async ({ page }) => {
+  await open(page, "#lernen", { words: WORDS });
+  await page.getByRole("button", { name: "Antwort zeigen" }).click();
+  await page.getByRole("button", { name: /^Leicht/ }).click();
+  await expect(page.locator(".word")).toHaveText("el perro");
+  await expect(page.locator(".goal")).toContainText("1 von 20");
+  await page.locator("#toast").getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.locator(".word")).toHaveText("la casa");
+  await expect(page.locator(".goal")).toContainText("0 von 20");
+  expect(await page.evaluate(() => [__db.words[0].interval, __db.words[0].due, __db.activity.at(-1).cards])).toEqual([0, null, 0]);
+});
+
+test("Sonderzeichen-Leiste setzt an der Cursorposition ein; richtig geht automatisch weiter", async ({ page }) => {
+  await open(page, "#test", { words: [["el niño", "das Kind"], ["la mañana", "der Morgen"]] });
+  await page.getByRole("button", { name: "Test starten" }).click();
+  const inp = page.getByLabel("Auf Spanisch");
+  const de = await page.locator(".de.big").textContent();
+  const [a, b] = de === "das Kind" ? ["el ni", "o"] : ["la ma", "ana"];
+  await inp.fill(a + b);
+  await inp.evaluate((el, n) => el.setSelectionRange(n, n), a.length);
+  await page.getByRole("group", { name: "Sonderzeichen" }).getByRole("button", { name: "ñ" }).click();
+  await expect(inp).toHaveValue(a + "ñ" + b);
+  await expect(inp).toBeFocused();
+  await page.getByRole("button", { name: "Prüfen" }).click();
+  await expect(page.locator(".verdict")).toContainText("Richtig");
+  await expect(page.getByText("Frage 2 von 2")).toBeVisible({ timeout: 3000 }); // ohne Klick auf Weiter
+});
+
+test("Einstellungen: Lernrichtung, Tagesziel, neue Wörter, automatisch weiter; bleiben nach dem Neuladen", async ({ page }) => {
+  await open(page, "#lernen", { words: WORDS });
+  await page.getByRole("button", { name: "Einstellungen" }).click();
+  const sheet = page.getByRole("dialog", { name: "Einstellungen" });
+  await sheet.getByLabel("Tagesziel (Karten)").fill("5");
+  await sheet.getByLabel("Neue Wörter pro Tag").fill("1");
+  await sheet.getByLabel("Lernkarte zeigt zuerst").selectOption("de");
+  await sheet.getByLabel(/automatisch weiter/).uncheck();
+  await sheet.getByRole("button", { name: "Fertig" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".word")).toHaveText("das Haus");
+  await expect(page.locator(".goal")).toContainText("0 von 5");
+  await expect(page.locator("#stats")).toContainText("1 neu");
+  await page.reload();
+  await expect(page.locator(".word")).toHaveText("das Haus");
+  await page.locator("#card").click();
+  await expect(page.locator("#card .de")).toHaveText("la casa");
+  // automatisch weiter ist aus: nach richtiger Antwort bleibt die Frage stehen
+  await page.goto("/#test");
+  await page.getByRole("button", { name: "Test starten" }).click();
+  const de = await page.locator(".de.big").textContent();
+  await page.getByLabel("Auf Spanisch").fill({ "das Haus": "casa", "der Hund": "perro", "die Wassermelone": "sandía" }[de]);
+  await page.getByRole("button", { name: "Prüfen" }).click();
+  await page.waitForTimeout(1600);
+  await expect(page.getByText(/Frage 1 von/)).toBeVisible();
+});
+
+test("Vibration bei richtig und falsch, abschaltbar", async ({ page }) => {
+  await page.addInitScript(() => { window.__vib = []; navigator.vibrate = p => { window.__vib.push(p); return true; }; });
+  await open(page, "#test", { words: [["la casa", "das Haus"], ["el perro", "der Hund"]] });
+  await page.getByRole("button", { name: "Test starten" }).click();
+  await page.getByRole("button", { name: "Prüfen" }).click();
+  expect(await page.evaluate(() => window.__vib)).toEqual([[40, 60, 40]]);
+  await page.getByRole("button", { name: "Einstellungen" }).click();
+  await page.getByLabel(/vibrieren/).uncheck();
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Test starten" }).click();
+  await page.getByRole("button", { name: "Prüfen" }).click();
+  await expect(page.locator(".verdict")).toBeVisible();
+  expect(await page.evaluate(() => window.__vib)).toEqual([]);
 });
