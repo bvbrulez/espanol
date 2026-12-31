@@ -1,0 +1,9 @@
+{
+  "name": "Español Vokabeln",
+  "short_name": "Español",
+  "lang": "de",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fbf7f0",
+  "theme_color": "#b3261e"
+}

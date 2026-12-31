@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#b3261e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Español">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Español</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7f0,#17130f);--card:light-dark(#fff,#221c16);--ink:light-dark(#1f1a14,#f3ece2);--sub:light-dark(#6b6157,#a99d8f);--line:light-dark(#e8dfd2,#3a3128);--red:light-dark(#b3261e,#ef6b5f);--ok:light-dark(#2e7d32,#7bc47f);--sun:#f2b632}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;max-width:600px;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px;min-height:100dvh}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:32px;line-height:1.05;color:var(--red)}
+h1 span{color:var(--sun)}
+h2{margin:0 0 8px;font-size:24px}
+h3{margin:16px 0 8px;font-size:18px}
+.card>h3:first-child{margin-top:0}
+nav{display:flex;gap:4px;margin:16px 0;border-bottom:1px solid var(--line)}
+nav a{padding:10px 14px;color:var(--sub);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+nav a[aria-current=page]{color:var(--ink);border-color:var(--red)}
+body.out nav,body.out #stats{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;margin-bottom:16px}
+.center{text-align:center}
+.word{font-size:40px;font-weight:700;line-height:1.1;margin:0}
+.ex{font-size:19px;margin:12px 0 0}
+.de{font-size:24px;font-weight:600;margin:0;color:var(--red)}
+.de.big{font-size:32px;margin:16px 0}
+.sub{color:var(--sub);margin:4px 0}
+hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+button,input{font:inherit;color:var(--ink)}
+button{border-radius:12px;border:1px solid var(--line);background:var(--card);min-height:44px;padding:8px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button:disabled{opacity:.5}
+.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+.wide{width:100%;margin-top:16px}
+.quiet{background:none;margin-top:12px;font-size:15px;min-height:40px}
+.danger{color:var(--red);margin-right:auto}
+.link{background:none;border:0;padding:0;min-height:0;color:var(--red);text-decoration:underline}
+.grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:20px}
+.grades button{display:grid;gap:2px;padding:8px 4px;font-weight:600}
+.grades small{font-weight:400;color:var(--sub);font-size:13px}
+.grades button:first-child{color:var(--red)}
+.f{display:grid;gap:4px;font-size:14px;color:var(--sub)}
+input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:8px 12px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:8px 0}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.err{color:var(--red);margin:8px 0}
+.verdict{margin:12px 0 0;font-size:18px}
+.verdict.ok{color:var(--ok)}.verdict.no{color:var(--red)}
+.track{display:block;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%;background:var(--sun);border-radius:4px}
+.rows{list-style:none;margin:8px 0 0;padding:0}
+.rows li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.rows li:has(.row){padding:0}
+.row{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;gap:12px;width:100%;padding:10px 4px;cursor:pointer}
+.row:focus-visible{outline:3px solid var(--sun)}
+.rows .sub{flex:none;font-size:14px}
+.bars{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.bars li{display:grid;grid-template-columns:3.5em 1fr 3.5em;align-items:center;gap:8px;font-size:14px}
+.bars b{text-align:right}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;max-width:calc(100% - 32px)}
+#logout{min-height:32px;font-size:14px;background:none}
+</style>
+</head>
+<body>
+<header><h1>Espa<span>ñ</span>ol</h1><span class="sub" id="stats"></span><button type="button" id="logout" hidden>Abmelden</button></header>
+<nav><a href="#lernen">Lernen</a><a href="#test">Test</a><a href="#vokabeln">Vokabeln</a></nav>
+<main><p class="sub">Lädt …</p></main>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
