@@ -3,6 +3,7 @@ import { addTest, addWords, deleteWord, loadTests, loadWords, sb, updateWord } f
 import { checkAnswer, pickHeard, day, next, pickTest, wordStats } from "./srs.js";
 import { PERSONS, PERSONS_DE, regular, VERBS } from "./verbs.js";
 import { BASIS } from "./words.js";
+import { BUILT, VERSION } from "./version.js";
 
 const NEW_PER_DAY = 10;
 const $ = sel => document.querySelector(sel);
@@ -25,6 +26,11 @@ function speak(text) {
     speechSynthesis.speak(u);
   } catch (x) {}
 }
+
+/* ---------- Version im Footer ---------- */
+$("#version").textContent = BUILT
+  ? `Version ${VERSION} · ${new Date(BUILT).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })}`
+  : `Version ${VERSION}`;
 
 /* ---------- Hell/Dunkel (isDark, applyTheme: index.html) ---------- */
 const syncSwitch = () => $("#theme").setAttribute("aria-checked", isDark());

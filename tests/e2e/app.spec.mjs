@@ -179,3 +179,14 @@ test("Ohne Spracherkennung im Browser gibt es nur das Eintippen", async ({ page 
   await expect(page.getByLabel("Auf Spanisch")).toBeVisible();
   await expect(page.getByRole("button", { name: "Antwort sprechen" })).toHaveCount(0);
 });
+
+test("Footer zeigt Version und Zeitstempel der veröffentlichten Fassung", async ({ page }) => {
+  await page.route("**/version.js", r => r.fulfill({ contentType: "text/javascript", body: 'export const VERSION = "1.2.3"; export const BUILT = "2026-12-31T16:05:00Z";' }));
+  await open(page, "#lernen");
+  await expect(page.locator("#version")).toHaveText("Version 1.2.3 · 31.12.2026, 17:05");
+});
+
+test("Footer zeigt lokal die Entwicklungsversion", async ({ page }) => {
+  await open(page, "#lernen");
+  await expect(page.locator("#version")).toHaveText("Version dev");
+});
