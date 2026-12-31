@@ -5,7 +5,8 @@ const cfg = globalThis.__fake || {};
 const listeners = [];
 const session = () => { const email = sessionStorage.getItem("fakeSession") ?? cfg.email; return email ? { user: { email } } : null; };
 let id = 1;
-const words = (cfg.words || []).map(([es, de, ex = null, exde = null, topic = null]) => ({ id: id++, es, de, ex, exde, topic, source: "eigene", interval: 0, ease: 2.5, due: null, learned_on: null, created_at: new Date().toISOString() }));
+// Wort: [es, de, ex, exde, topic] und optional als 6. Feld ein Lernstand, z. B. { due, learned_on, interval }
+const words = (cfg.words || []).map(([es, de, ex = null, exde = null, topic = null, state = {}]) => ({ id: id++, es, de, ex, exde, topic, source: "eigene", interval: 0, ease: 2.5, due: null, learned_on: null, created_at: new Date().toISOString(), ...state }));
 const tests = cfg.tests || [];
 const activity = cfg.activity || [];
 globalThis.__db = { words, tests, activity }; // für Prüfungen im Test

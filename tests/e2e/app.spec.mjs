@@ -14,12 +14,13 @@ test("Anmeldung: falsches Passwort meldet Fehler, richtiges meldet an und zeigt 
   await expect(page.getByText("E-Mail oder Passwort stimmt nicht.")).toBeVisible();
   await page.getByLabel("Passwort").fill("richtig");
   await page.getByRole("button", { name: "Anmelden" }).click();
-  await expect(page.locator("#user")).toHaveText("bvb@example.com");
+  await expect(page.locator("nav")).toBeVisible();
   await page.getByRole("button", { name: "Einstellungen" }).click();
   await expect(page.getByRole("dialog", { name: "Einstellungen" })).toContainText("Angemeldet als bvb@example.com");
   await page.getByRole("button", { name: "Abmelden" }).click();
   await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
-  await expect(page.locator("#user")).toHaveText("");
+  await page.getByRole("button", { name: "Einstellungen" }).click();
+  await expect(page.getByRole("dialog", { name: "Einstellungen" })).not.toContainText("Angemeldet");
 });
 
 test("Startpaket übernehmen füllt die Vokabeln", async ({ page }) => {
@@ -109,6 +110,7 @@ test("Verben: Filter, Suche, markierte unregelmäßige Formen", async ({ page })
 test("Dunkelmodus: Schalter wechselt und bleibt nach Neuladen", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await open(page, "#lernen");
+  await page.getByRole("button", { name: "Einstellungen" }).click();
   const sw = page.getByRole("switch", { name: "Dunkelmodus" });
   await expect(sw).toHaveAttribute("aria-checked", "false");
   const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -117,6 +119,7 @@ test("Dunkelmodus: Schalter wechselt und bleibt nach Neuladen", async ({ page })
   await expect(sw).toHaveAttribute("aria-checked", "true");
   expect(await bg()).toBe("rgb(0, 0, 0)");
   await page.reload();
+  await page.getByRole("button", { name: "Einstellungen" }).click();
   await expect(page.getByRole("switch", { name: "Dunkelmodus" })).toHaveAttribute("aria-checked", "true");
   expect(await bg()).toBe("rgb(0, 0, 0)");
   expect(await page.locator('meta[name="theme-color"]').getAttribute("content")).toBe("#000000");
@@ -275,11 +278,11 @@ test("Tagesziel und Serie: gestern gelernt, heute eine Karte bewertet", async ({
   const d = new Date(); d.setDate(d.getDate() - 1);
   const yesterday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   await open(page, "#lernen", { words: WORDS, activity: [{ day: yesterday, cards: 25 }] });
-  await expect(page.locator(".goal")).toContainText("🔥 1 Tag in Folge");
+  await expect(page.locator(".goal")).toContainText("1 Tag in Folge");
   await expect(page.locator(".goal")).toContainText("Tagesziel: 0 von 20");
   await page.getByRole("button", { name: "Antwort zeigen" }).click();
   await page.getByRole("button", { name: /^Gut/ }).click();
-  await expect(page.locator(".goal")).toContainText("🔥 2 Tage in Folge");
+  await expect(page.locator(".goal")).toContainText("2 Tage in Folge");
   await expect(page.locator(".goal")).toContainText("Tagesziel: 1 von 20");
   expect(await page.evaluate(() => __db.activity.at(-1).cards)).toBe(1);
 });
@@ -356,7 +359,7 @@ test("Lernkarte: antippen deckt auf, nach rechts wischen = Gut, nach links = Noc
   await swipe(page, 300);
   await expect(page.locator(".word")).toHaveText("el perro");
   expect(await page.evaluate(() => __db.words[0].interval)).toBe(1);
-  await page.locator("#card").click();
+  await page.locator("#card .word").click();
   await swipe(page, -300);
   await expect(page.locator(".word")).toHaveText("la sandía");
   expect(await page.evaluate(() => __db.words[1].interval)).toBe(0);
@@ -431,4 +434,76 @@ test("Vibration bei richtig und falsch, abschaltbar", async ({ page }) => {
   await page.getByRole("button", { name: "Prüfen" }).click();
   await expect(page.locator(".verdict")).toBeVisible();
   expect(await page.evaluate(() => window.__vib)).toEqual([]);
+});
+
+/* ---------- Design aus Version 1.3 ---------- */
+
+test("Lernkarte: Fortschritt im Stapel und Thema auf der Karte", async ({ page }) => {
+  await open(page, "#lernen", { words: [["la casa", "das Haus", null, null, "Wohnen & Stadt"], ["el perro", "der Hund"], ["el gato", "die Katze"]] });
+  await expect(page.locator(".stack")).toContainText("Karte 1 von 3");
+  await expect(page.locator("#card .pill")).toContainText("Wohnen & Stadt");
+  await page.getByRole("button", { name: "Antwort zeigen" }).click();
+  await page.getByRole("button", { name: /^Gut/ }).click();
+  await expect(page.locator(".stack")).toContainText("Karte 2 von 3");
+  await page.getByRole("button", { name: "Antwort zeigen" }).click();
+  await page.getByRole("button", { name: /^Nochmal/ }).click(); // kommt wieder: zählt nicht als erledigt
+  await expect(page.locator(".stack")).toContainText("Karte 2 von 3");
+  await page.locator("#toast").getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.locator(".stack")).toContainText("Karte 2 von 3");
+});
+
+test("Vokabeln: Themen-Chips filtern die Liste, zusammen mit der Suche", async ({ page }) => {
+  await open(page, "#vokabeln", { words: [["el pan", "das Brot", null, null, "Essen & Trinken"], ["la sopa", "die Suppe", null, null, "Essen & Trinken"], ["la casa", "das Haus", null, null, "Wohnen & Stadt"], ["hola", "hallo"]] });
+  const chips = page.getByRole("group", { name: "Nach Thema filtern" });
+  await expect(chips.getByRole("button")).toHaveCount(3);
+  await chips.getByRole("button", { name: /Essen & Trinken/ }).click();
+  await expect(page.locator("#list li")).toHaveCount(2);
+  await expect(chips.getByRole("button", { name: /Essen & Trinken/ })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("searchbox").fill("sopa");
+  await expect(page.locator("#list li")).toHaveCount(1);
+  await page.getByRole("searchbox").fill("");
+  await chips.getByRole("button", { name: /^Alle/ }).click();
+  await expect(page.locator("#list li")).toHaveCount(4);
+  await expect(page.locator("#list .pill").first()).toBeVisible();
+});
+
+test("Testergebnis: Ring mit Prozent, Jubel nur bei 100 %", async ({ page }) => {
+  await open(page, "#test", { words: [["la casa", "das Haus"]] });
+  await page.getByRole("button", { name: "Test starten" }).click();
+  await page.getByLabel("Auf Spanisch").fill("casa");
+  await page.getByRole("button", { name: "Prüfen" }).click();
+  await page.getByRole("button", { name: "Ergebnis ansehen" }).click();
+  await expect(page.locator(".ring")).toContainText("100 %");
+  await expect(page.locator(".confetti i")).toHaveCount(18);
+  await page.getByRole("button", { name: "Neuer Test" }).click();
+  await page.getByRole("button", { name: "Test starten" }).click();
+  await page.getByRole("button", { name: "Prüfen" }).click();
+  await page.getByRole("button", { name: "Ergebnis ansehen" }).click();
+  await expect(page.locator(".ring")).toContainText("0 %");
+  await expect(page.locator(".confetti")).toHaveCount(0);
+});
+
+test("Statistik: Kacheln, Lernkalender, Kurve mit Fadenkreuz, Themen", async ({ page }) => {
+  const d = k => { const x = new Date(); x.setDate(x.getDate() - k); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+  await open(page, "#statistik", {
+    words: [["la casa", "das Haus", null, null, "Wohnen & Stadt", { due: d(-3), learned_on: d(10), interval: 30 }],
+      ["el perro", "der Hund", null, null, "Familie & Leute", { due: d(-3), learned_on: d(0), interval: 1 }], ["el gato", "die Katze", null, null, "Familie & Leute"]],
+    activity: [{ day: d(1), cards: 25 }, { day: d(0), cards: 5 }],
+  });
+  await expect(page.locator(".tile").nth(0)).toContainText("2 Tage in Folge");
+  await expect(page.locator(".tile").nth(1)).toContainText("2 gelernt");
+  await expect(page.locator(".tile").nth(2)).toContainText("1 sicher");
+  expect(await page.locator("#cal i").count()).toBeGreaterThanOrEqual(120);
+  await expect(page.locator("#cal i.today")).toHaveClass(/l1/);
+  await page.locator("#cal i.today").click();
+  await expect(page.locator("#cal-read")).toContainText("5 Karten");
+  const box = await page.locator("#growth").boundingBox();
+  await page.locator("#growth").click({ position: { x: box.width - 14, y: box.height / 2 } }); // Antippen setzt das Fadenkreuz
+  await expect(page.locator("#growth-read")).toContainText("2 Wörter");
+  await expect(page.locator("#cross")).not.toHaveAttribute("hidden");
+  await expect(page.locator("#dot")).toBeVisible();
+  await page.getByText("Als Tabelle").click();
+  await expect(page.locator(".table tbody tr").last()).toContainText("2");
+  await expect(page.locator(".topicbars li").first()).toContainText("Wohnen & Stadt");
+  await expect(page.locator(".topicbars li").first()).toContainText("1/1");
 });

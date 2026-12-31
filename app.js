@@ -11,6 +11,26 @@ const $ = sel => document.querySelector(sel);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const S = { words: [], tests: [], activity: [], learn: null, test: null, topic: "", filter: "", bulkOpen: false, verbQ: "", verbKind: "alle", tense: "praesens", vtest: null };
 
+/* ---------- Symbole (statt Emoji: sehen auf jedem Gerät gleich aus) ---------- */
+const ICONS = {
+  speaker: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  flame: '<path class="fill" d="M12 2.5c.6 3.6 5.5 5.6 5.5 11.2a5.5 5.5 0 0 1-11 0c0-2.6 1.3-4.3 2.7-5.3.2 1.9 1 3 2.1 3.4-.5-3.1.1-6.6.7-9.3z"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+};
+const ic = (name, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+/* ---------- Themen: Symbol und Farbe ---------- */
+const TOPIC_STYLE = {
+  "Grundwörter": ["🔤", "#8e8e93"], "Begrüßung & Floskeln": ["👋", "#ff9f0a"], "Essen & Trinken": ["🍽️", "#ff6b3d"],
+  "Familie & Leute": ["👪", "#bf5af2"], "Freizeit": ["🎭", "#ff375f"], "Wetter & Zeit": ["☀️", "#ffcc00"],
+  "Kleidung": ["👕", "#5e5ce6"], "Wohnen & Stadt": ["🏠", "#30b0c7"], "Reisen & Verkehr": ["✈️", "#0a84ff"], "Sprachen": ["💬", "#34c759"],
+};
+const topicStyle = t => TOPIC_STYLE[t] || ["🏷️", "#8e8e93"];
+const emo = t => `<span class="emo" aria-hidden="true">${topicStyle(t)[0]}</span>`;
+const pill = t => t ? `<span class="pill" style="--c:${topicStyle(t)[1]}">${emo(t)}${esc(t)}</span>` : "";
+
 let toastT;
 /** Kurze Meldung unten; action = { label, run } zeigt einen Knopf daneben (z. B. „Rückgängig“). */
 function toast(msg, action) {
@@ -42,10 +62,8 @@ $("#version").textContent = BUILT
   : `Version ${VERSION}`;
 
 /* ---------- Hell/Dunkel (isDark, applyTheme: index.html) ---------- */
-const syncSwitch = () => $("#theme").setAttribute("aria-checked", isDark());
-$("#theme").addEventListener("click", () => { localStorage.setItem("theme", isDark() ? "light" : "dark"); applyTheme(); syncSwitch(); });
+const syncSwitch = () => $("#theme")?.setAttribute("aria-checked", isDark()); // Schalter steht im Menü ⚙︎
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyTheme(); syncSwitch(); });
-syncSwitch();
 
 /* ---------- Aufs Handy speichern ---------- */
 // Chrome/Android bietet einen eigenen Installationsdialog an; sonst (iPhone, Desktop) erklären wir den Weg.
@@ -59,7 +77,7 @@ $("#install").addEventListener("click", async () => {
 });
 
 /* ---------- Navigation ---------- */
-const VIEWS = { lernen: viewLearn, test: viewTest, vokabeln: viewWords, verben: viewVerbs };
+const VIEWS = { lernen: viewLearn, test: viewTest, vokabeln: viewWords, verben: viewVerbs, statistik: viewStats };
 const view = () => VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "lernen";
 function render() {
   for (const a of document.querySelectorAll("nav a")) a.setAttribute("aria-current", a.hash === "#" + view() ? "page" : "false");
@@ -75,8 +93,8 @@ const todayCards = () => S.activity.find(a => a.day === day())?.cards || 0;
 const activeDays = () => new Set([...S.activity.filter(a => a.cards > 0).map(a => a.day), ...S.tests.map(t => day(0, new Date(t.at)))]);
 function goalCard() {
   const n = todayCards(), s = streak(activeDays());
-  return `<section class="card goal"><div><b>${s ? `🔥 ${s} ${s === 1 ? "Tag" : "Tage"} in Folge` : "Heute geht's los"}</b>
-    <span class="sub">Tagesziel: ${Math.min(n, SET.goal)} von ${SET.goal} Karten${n >= SET.goal ? " ✓" : ""}</span></div>
+  return `<section class="card goal"><div><b>${s ? `${ic("flame", "flame")}${s} ${s === 1 ? "Tag" : "Tage"} in Folge` : "Heute geht's los"}</b>
+    <span class="sub">Tagesziel: ${Math.min(n, SET.goal)} von ${SET.goal} Karten${n >= SET.goal ? ` ${ic("check", "okc")}` : ""}</span></div>
     <span class="track"><i style="width:${Math.min(100, n / SET.goal * 100)}%"></i></span></section>`;
 }
 function countCard() {
@@ -95,7 +113,7 @@ function buildQueue() {
   const fresh = S.words.filter(w => !w.due).slice(0, Math.max(0, SET.newPerDay + (S.learn?.extra || 0) - newToday));
   const queue = [...due];
   fresh.forEach((w, n) => queue.splice(Math.min(queue.length, n * 3 + 2), 0, w)); // neue zwischen die fälligen
-  S.learn = { queue, shown: false, extra: S.learn?.extra || 0 };
+  S.learn = { queue, shown: false, done: 0, extra: S.learn?.extra || 0 };
 }
 
 function viewLearn() {
@@ -113,10 +131,13 @@ function viewLearn() {
   }
   const w = L.queue[0], toDe = SET.direction === "es";
   const front = toDe ? [w.es, w.ex, "es"] : [w.de, w.exde, "de"], back = toDe ? [w.de, w.exde, "de"] : [w.es, w.ex, "es"];
-  const tools = `<div class="btn-row"><button type="button" class="quiet" id="speak">Anhören</button>${SR ? `<button type="button" class="quiet" id="say" aria-pressed="false">🎤 Aussprache üben</button>` : ""}</div>
+  const tools = `<div class="btn-row"><button type="button" class="quiet" id="speak">${ic("speaker")}Anhören</button>${SR ? `<button type="button" class="quiet" id="say" aria-pressed="false">${ic("mic")}Aussprache üben</button>` : ""}</div>
     <p class="verdict" id="heard" hidden></p>`;
-  main.innerHTML = `${goalCard()}<section class="card learn${L.shown ? " shown" : ""}" id="card">
+  const total = L.done + L.queue.length;
+  main.innerHTML = `${goalCard()}<div class="stack"><span class="sub">Karte ${L.done + 1} von ${total}</span><span class="track"><i style="width:${L.done / total * 100}%"></i></span></div>
+    <section class="card learn${L.shown ? " shown" : ""}" id="card">
     <span class="hint hint-l" aria-hidden="true">Nochmal</span><span class="hint hint-r" aria-hidden="true">Gut</span>
+    ${w.topic ? `<div class="card-top">${pill(w.topic)}</div>` : ""}
     <p class="word" lang="${front[2]}">${esc(front[0])}</p>${front[1] ? `<p class="ex" lang="${front[2]}">${esc(front[1])}</p>` : ""}
     ${toDe ? tools : ""}
     ${L.shown ? `<hr><p class="de" lang="${back[2]}">${esc(back[0])}</p>${back[1] ? `<p class="sub" lang="${back[2]}">${esc(back[1])}</p>` : ""}${toDe ? "" : tools}
@@ -200,17 +221,19 @@ async function grade(g) {
   } catch (x) { L.busy = false; fail(x); render(); return; }
   L.busy = false;
   countCard();
-  toast(`${w.es}: ${["Nochmal", "Schwer", "Gut", "Leicht"][g]}`, { label: "Rückgängig", run: () => undoGrade(w, prev, t) });
+  const again = n.interval === 0;
+  toast(`${w.es}: ${["Nochmal", "Schwer", "Gut", "Leicht"][g]}`, { label: "Rückgängig", run: () => undoGrade(w, prev, t, !again) });
   L.queue.shift();
-  if (n.interval === 0) L.queue.splice(Math.min(L.queue.length, 3), 0, w); // „Nochmal“: ein paar Karten später wieder
+  if (again) L.queue.splice(Math.min(L.queue.length, 3), 0, w); // „Nochmal“: ein paar Karten später wieder
+  else L.done++;
   L.shown = false; render();
 }
 
 // Bewertung zurücknehmen: alter Lernstand, Karte wieder vorn, Tageszähler eins zurück
-async function undoGrade(w, prev, t) {
+async function undoGrade(w, prev, t, wasDone) {
   try { Object.assign(w, await updateWord(w.id, prev)); } catch (x) { return fail(x); }
   const L = S.learn;
-  if (L) { const i = L.queue.indexOf(w); if (i >= 0) L.queue.splice(i, 1); L.queue.unshift(w); L.shown = false; }
+  if (L) { const i = L.queue.indexOf(w); if (i >= 0) L.queue.splice(i, 1); L.queue.unshift(w); L.shown = false; if (wasDone && L.done) L.done--; }
   const a = S.activity.find(x => x.day === t);
   if (a?.cards > 0) { a.cards--; saveActivity(t, a.cards).catch(console.error); }
   if (view() === "lernen") render();
@@ -254,7 +277,9 @@ function openSheet(html, bind) {
 function openSettings() {
   const s = SET, vib = "vibrate" in navigator;
   openSheet(`<form id="setform"><h2>Einstellungen</h2>
-    <p class="sub">Gelten nur auf diesem Gerät.</p>
+    ${S.email ? `<div class="account"><span class="avatar" aria-hidden="true">${esc(S.email[0].toUpperCase())}</span><p class="sub">Angemeldet als <br><b id="who">${esc(S.email)}</b></p><button type="button" class="danger" id="logout">Abmelden</button></div><hr>` : ""}
+    <label class="row-switch">${ic("moon")}<span>Dunkelmodus</span><button type="button" role="switch" id="theme" aria-checked="${isDark()}" aria-label="Dunkelmodus"></button></label>
+    <p class="sub">Die folgenden Einstellungen gelten nur auf diesem Gerät.</p>
     <div class="grid">
       <label class="f">Tagesziel (Karten)<input id="s-goal" type="number" inputmode="numeric" min="1" max="500" value="${s.goal}"></label>
       <label class="f">Neue Wörter pro Tag<input id="s-new" type="number" inputmode="numeric" min="0" max="100" value="${s.newPerDay}"></label>
@@ -265,9 +290,9 @@ function openSettings() {
     <label class="check"><input type="checkbox" id="s-auto" ${s.autoNext ? "checked" : ""}> Im Test bei richtiger Antwort automatisch weiter</label>
     ${vib ? `<label class="check"><input type="checkbox" id="s-vib" ${s.vibrate ? "checked" : ""}> Kurz vibrieren bei richtig und falsch</label>` : ""}
     <div class="actions"><button type="button" id="s-test">Stimme anhören</button><button type="submit" class="primary">Fertig</button></div>
-    <hr><div class="account"><p class="sub">Angemeldet als <b>${esc($("#user").textContent)}</b></p><button type="button" class="danger" id="logout">Abmelden</button></div>
   </form>`, d => {
-    $("#logout").addEventListener("click", () => { d.close(); sb.auth.signOut(); });
+    $("#logout")?.addEventListener("click", () => { d.close(); sb.auth.signOut(); });
+    $("#theme").addEventListener("click", () => { localStorage.setItem("theme", isDark() ? "light" : "dark"); applyTheme(); syncSwitch(); });
     const read = () => ({ goal: $("#s-goal").value, newPerDay: $("#s-new").value, direction: $("#s-dir").value, voice: $("#s-voice").value,
       rate: $("#s-rate").value, autoNext: $("#s-auto").checked, vibrate: vib ? $("#s-vib").checked : SET.vibrate });
     const form = d.querySelector("#setform");
@@ -303,7 +328,7 @@ function viewTest() {
     const ts = topics(), pool = S.topic ? S.words.filter(x => x.topic === S.topic) : S.words;
     main.innerHTML = `<section class="card"><h2>Vokabeltest</h2>
       <p class="sub">${Math.min(TEST_SIZE, pool.length)} Wörter, Deutsch → Spanisch. Du tippst oder sprichst das spanische Wort; Artikel, Groß- und Kleinschreibung zählen nicht. Zuerst kommen die Wörter, die dir schwerfallen.</p>
-      ${ts.length ? `<label class="f">Thema<select id="topic"><option value="">Alle Themen (${S.words.length})</option>${ts.map(t => `<option value="${esc(t)}" ${t === S.topic ? "selected" : ""}>${esc(t)} (${S.words.filter(x => x.topic === t).length})</option>`).join("")}</select></label>` : ""}
+      ${ts.length ? `<label class="f">Thema<select id="topic"><option value="">Alle Themen (${S.words.length})</option>${ts.map(t => `<option value="${esc(t)}" ${t === S.topic ? "selected" : ""}>${topicStyle(t)[0]} ${esc(t)} (${S.words.filter(x => x.topic === t).length})</option>`).join("")}</select></label>` : ""}
       <button type="button" class="primary wide" id="start" ${pool.length ? "" : "disabled"}>Test starten</button></section>${stats()}`;
     $("#topic")?.addEventListener("change", e => { S.topic = e.target.value; render(); });
     $("#start").addEventListener("click", () => { S.test = { list: pickTest(pool, S.tests, TEST_SIZE), i: 0, answers: [], checked: null }; render(); });
@@ -366,10 +391,18 @@ function listen(btn, done) {
   try { rec.start(); } catch (x) { rec = null; btn.setAttribute("aria-pressed", "false"); fail(x); }
 }
 
+// Ring, der sich bis zur Prozentzahl füllt; bei 100 % ein kurzer Jubel (nicht bei „Bewegung reduzieren“)
+function ring(pct) {
+  const party = pct === 100 && !reducedMotion()
+    ? `<div class="confetti" aria-hidden="true">${Array.from({ length: 18 }, (_, i) => `<i style="--a:${i * 20}deg;--d:${70 + (i % 3) * 22}px;--c:${["var(--red)", "var(--sun)", "var(--ok)", "var(--blue)"][i % 4]}"></i>`).join("")}</div>` : "";
+  return `<div class="ring" style="--p:${pct}"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--red)"/><stop offset="1" stop-color="var(--sun)"/></linearGradient></defs>
+    <circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" cx="60" cy="60" r="52" pathLength="100"/></svg><span><b>${pct} %</b><small>richtig</small></span>${party}</div>`;
+}
+
 function result(main, T) {
   const right = T.answers.filter(a => a.ok).length, wrong = T.answers.filter(a => !a.ok);
   main.innerHTML = `<section class="card center"><p class="sub">Ergebnis</p>
-      <p class="word">${right} von ${T.answers.length}</p><p class="sub">${Math.round(right / T.answers.length * 100)} % richtig</p>
+      ${ring(Math.round(right / T.answers.length * 100))}<p class="word">${right} von ${T.answers.length}</p>
       <button type="button" class="primary wide" id="again">Neuer Test</button></section>
     ${wrong.length ? `<section class="card"><h3>Diese Wörter übst du noch</h3><ul class="rows">${wrong.map(a => `<li><span><b lang="es">${esc(a.es)}</b> · ${esc(a.de)}</span><span class="sub">${a.given ? `du: ${esc(a.given)}` : "keine Antwort"}</span></li>`).join("")}</ul></section>` : ""}
     ${stats()}`;
@@ -461,7 +494,9 @@ function viewWords() {
   const main = $("main");
   $("#stats").textContent = `${S.words.length} Wörter`;
   const q = S.filter.toLowerCase();
-  const list = S.words.filter(x => !q || [x.es, x.de, x.topic].some(f => f?.toLowerCase().includes(q))).slice().reverse();
+  const ts = topics();
+  if (S.topicFilter && !ts.includes(S.topicFilter)) S.topicFilter = "";
+  const list = S.words.filter(x => (!S.topicFilter || x.topic === S.topicFilter) && (!q || [x.es, x.de, x.topic].some(f => f?.toLowerCase().includes(q)))).slice().reverse();
   const missing = S.words.length ? missingBasis() : [];
   main.innerHTML = `<form class="card" id="wform" autocomplete="off">
       <h2>Neue Vokabel</h2>
@@ -476,10 +511,14 @@ function viewWords() {
       <textarea id="bulk" rows="6" lang="es" autocapitalize="off" spellcheck="false" aria-label="Vokabeln, eine pro Zeile" placeholder="la manzana; der Apfel&#10;el queso; der Käse; Me gusta el queso.; Ich mag Käse.; Essen &amp; Trinken"></textarea>
       <p class="err" id="bulk-err" hidden></p>
       <button type="button" class="primary" id="bulk-add">Übernehmen</button></details>
-    <section class="card"><input id="filter" type="search" placeholder="In ${S.words.length} Wörtern suchen" value="${esc(S.filter)}" aria-label="Vokabeln durchsuchen">
+    <section class="card">${ts.length ? `<div class="chips topics" role="group" aria-label="Nach Thema filtern">
+        <button type="button" class="chip" data-topic="" aria-pressed="${!S.topicFilter}">Alle <small>${S.words.length}</small></button>
+        ${ts.map(t => `<button type="button" class="chip" data-topic="${esc(t)}" aria-pressed="${S.topicFilter === t}" style="--c:${topicStyle(t)[1]}">${emo(t)}${esc(t)} <small>${S.words.filter(x => x.topic === t).length}</small></button>`).join("")}</div>` : ""}
+      <input id="filter" type="search" placeholder="In ${S.words.length} Wörtern suchen" value="${esc(S.filter)}" aria-label="Vokabeln durchsuchen">
       ${S.words.length ? "" : `<p class="sub">Noch keine Vokabeln. <button type="button" class="link" id="basis">Startpaket mit ${BASIS.length} Wörtern übernehmen</button></p>`}
       ${missing.length ? `<p class="sub"><button type="button" class="link" id="basis-more">${missing.length} neue ${missing.length === 1 ? "Wort" : "Wörter"} aus dem Startpaket übernehmen</button></p>` : ""}
-      <ul class="rows" id="list">${list.map(x => `<li><button type="button" class="row" data-id="${x.id}"><span><b lang="es">${esc(x.es)}</b> · ${esc(x.de)}</span><span class="sub">${esc(x.topic || (x.source === "basis" ? "Startpaket" : "eigene"))}</span></button></li>`).join("")}</ul></section>
+      <ul class="rows" id="list">${list.map(x => `<li><button type="button" class="row" data-id="${x.id}"><span><b lang="es">${esc(x.es)}</b> · ${esc(x.de)}</span>${x.topic ? pill(x.topic) : `<span class="sub">${x.source === "basis" ? "Startpaket" : "eigene"}</span>`}</button></li>`).join("")}</ul>
+      ${list.length ? "" : S.words.length ? `<p class="sub">Keine Vokabel passt.</p>` : ""}</section>
     <section class="card"><h3>Sicherung</h3><p class="sub">Deine Daten als CSV-Datei, z. B. für Excel.</p>
       <div class="btn-row"><button type="button" id="csv-words" ${S.words.length ? "" : "disabled"}>Vokabeln als CSV</button><button type="button" id="csv-tests" ${S.tests.length ? "" : "disabled"}>Testergebnisse als CSV</button></div></section>`;
 
@@ -499,6 +538,7 @@ function viewWords() {
     const b = e.target.closest("[data-id]"); if (!b) return;
     editWord(S.words.find(x => x.id === Number(b.dataset.id)));
   });
+  for (const b of document.querySelectorAll("[data-topic]")) b.addEventListener("click", () => { S.topicFilter = b.dataset.topic; render(); });
   $("#basis")?.addEventListener("click", () => emptyWords(main));
   $("#basis-more")?.addEventListener("click", e => addBasis(missing, e.target));
   $("#bulkbox").addEventListener("toggle", e => { S.bulkOpen = e.target.open; });
@@ -551,7 +591,7 @@ function viewVerbs() {
         <table class="conj"><tbody>${forms.map((f, i) => `<tr><th lang="es">${PERSONS[i]}<small>${PERSONS_DE[i]}</small></th><td lang="es">${(T === "praesens" ? f !== reg[i] : irr) ? `<mark>${esc(f)}</mark>` : esc(f)}</td></tr>`).join("")}</tbody></table>
         ${T === "praesens" && v.note ? `<p class="sub">${esc(v.note)}</p>` : ""}
         ${T === "praesens" && v.ex ? `<p lang="es"><b>${esc(v.ex[0])}</b></p><p class="sub">${esc(v.ex[1])}</p>` : ""}
-        <button type="button" class="quiet" data-say="${esc(forms.join(", "))}">Anhören</button></details>`;
+        <button type="button" class="quiet" data-say="${esc(forms.join(", "))}">${ic("speaker")}Anhören</button></details>`;
     }).join("") || `<section class="card"><p class="sub">Kein Verb gefunden.</p></section>`}
     ${T === "futur" ? "" : `<p class="sub">Markiert: weicht von der Regel ab.</p>`}`;
   $("#vq").addEventListener("input", e => {
@@ -571,7 +611,7 @@ function verbTest(main) {
   const V = S.vtest;
   if (V.i >= V.qs.length) {
     main.innerHTML = `<section class="card center"><p class="sub">Verbtest · ${TENSES[V.qs[0].tense]}</p>
-      <p class="word">${V.right} von ${V.qs.length}</p><p class="sub">${Math.round(V.right / V.qs.length * 100)} % richtig</p>
+      ${ring(Math.round(V.right / V.qs.length * 100))}<p class="word">${V.right} von ${V.qs.length}</p>
       <button type="button" class="primary wide" id="vagain">Neuer Verbtest</button><button type="button" class="quiet" id="vquit">Zurück zu den Verben</button></section>`;
     $("#vagain").addEventListener("click", () => { S.vtest = { qs: V.qs.map(q => verbQuestion([q.tense])), i: 0, right: 0, checked: null }; render(); });
     $("#vquit").addEventListener("click", () => { S.vtest = null; render(); });
@@ -608,6 +648,89 @@ function verbTest(main) {
   (c ? $("#vanswer button") : inp).focus();
 }
 
+/* ---------- Statistik ---------- */
+const dm = d => new Date(d + "T12:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
+const wd = d => new Date(d + "T12:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
+
+// Lernkalender: 18 Wochen, Spalte = Woche (Mo–So), Farbe = bewertete Karten im Verhältnis zum Tagesziel
+function heatmap() {
+  const cards = new Map(S.activity.map(a => [a.day, a.cards])), tested = new Set(S.tests.map(t => day(0, new Date(t.at))));
+  const today = day(), now = new Date(today + "T12:00"), back = (now.getDay() + 6) % 7 + 17 * 7; // bis zum Montag vor 17 Wochen
+  const days = Array.from({ length: back + 1 }, (_, i) => day(i - back));
+  const lvl = c => !c ? 0 : Math.min(4, Math.ceil(c / SET.goal * 4));
+  const mon = days.filter((_, i) => i % 7 === 0).map(d => new Date(d + "T12:00").toLocaleDateString("de-DE", { month: "short" }));
+  // Monatsname über der ersten Woche des Monats, aber nicht, wenn der nächste Monat schon in den nächsten 2 Wochen beginnt
+  const months = mon.map((m, i) => `<span>${m !== mon[i - 1] && mon[i + 1] === m && mon[i + 2] === m ? m : ""}</span>`).join("");
+  const cells = days.map(d => { const c = cards.get(d) || 0, t = tested.has(d);
+    return `<i class="l${lvl(c)}${d === today ? " today" : ""}" data-tip="${wd(d)}: ${c} ${c === 1 ? "Karte" : "Karten"}${t ? " · Test" : ""}"></i>`; }).join("");
+  return `<section class="card"><h3>Lernkalender</h3><p class="sub">Bewertete Karten pro Tag, letzte 18 Wochen. Antippen zeigt den Tag.</p>
+    <div class="cal"><div class="cal-m" aria-hidden="true">${months}</div><div class="cal-d" aria-hidden="true"><span>Mo</span><span></span><span>Mi</span><span></span><span>Fr</span><span></span><span></span></div>
+      <div class="cal-g" id="cal" role="img" aria-label="Lernkalender: an ${days.filter(d => cards.get(d)).length} von ${days.length} Tagen gelernt">${cells}</div></div>
+    <div class="cal-foot"><span class="sub readout" id="cal-read" aria-live="polite">&nbsp;</span><span class="legend sub" aria-hidden="true">weniger <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> mehr</span></div></section>`;
+}
+
+// Gelernte Wörter (erstmals bewertet) über die Zeit, kumuliert; Linie mit Fadenkreuz beim Berühren
+function growth(width) {
+  const firsts = S.words.map(w => w.learned_on).filter(Boolean).sort();
+  if (!firsts.length) return `<section class="card"><h3>Gelernte Wörter</h3><p class="sub">Noch nichts gelernt. Sobald du Karten bewertest, wächst hier die Kurve.</p></section>`;
+  const start = firsts[0], n = Math.round((new Date(day() + "T12:00") - new Date(start + "T12:00")) / 864e5);
+  const days = Array.from({ length: n + 1 }, (_, i) => day(i - n));
+  let k = 0; const vals = days.map(d => { while (k < firsts.length && firsts[k] <= d) k++; return k; });
+  const W = Math.round(Math.max(260, width)), H = 190, L = 36, R = 12, T = 12, B = 24, max = Math.max(5, Math.ceil(vals.at(-1) / 5) * 5);
+  const x = i => L + (days.length === 1 ? (W - L - R) : i / (days.length - 1) * (W - L - R)), y = v => T + (1 - v / max) * (H - T - B);
+  const pts = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const ticks = [0, max / 2, max].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("");
+  const weekly = days.map((d, i) => [d, vals[i]]).filter((_, i, a) => (a.length - 1 - i) % 7 === 0).slice(-12);
+  return `<section class="card"><h3>Gelernte Wörter</h3><p class="sub">${vals.at(-1)} von ${S.words.length} Wörtern mindestens einmal gelernt (seit ${dm(start)})</p>
+    <svg class="chart" id="growth" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gelernte Wörter, von ${vals[0]} am ${dm(start)} auf ${vals.at(-1)} heute">
+      <g class="grid">${ticks}</g>
+      <polygon class="area" points="${x(0)},${y(0)} ${pts} ${x(days.length - 1)},${y(0)}"/><polyline class="line" points="${pts}"/>
+      <circle class="end" cx="${x(days.length - 1)}" cy="${y(vals.at(-1))}" r="4.5"/>
+      <text class="axis" x="${L}" y="${H - 6}">${dm(start)}</text><text class="axis" x="${W - R}" y="${H - 6}" text-anchor="end">heute</text>
+      <line class="cross" id="cross" y1="${T}" y2="${H - B}" hidden/><circle class="dot" id="dot" r="5" hidden/></svg>
+    <p class="sub readout" id="growth-read" aria-live="polite">&nbsp;</p>
+    <details class="table"><summary>Als Tabelle</summary><table><thead><tr><th>Tag</th><th>Gelernte Wörter</th></tr></thead><tbody>${weekly.map(([d, v]) => `<tr><td>${dm(d)}</td><td>${v}</td></tr>`).join("")}</tbody></table></details></section>`;
+}
+
+function topicProgress() {
+  const groups = new Map();
+  for (const w of S.words) { const t = w.topic || "Ohne Thema", g = groups.get(t) || { all: 0, learned: 0, sure: 0 }; g.all++; if (w.due) g.learned++; if (w.interval >= 21) g.sure++; groups.set(t, g); }
+  const rows = [...groups].sort((a, b) => b[1].learned / b[1].all - a[1].learned / a[1].all || a[0].localeCompare(b[0], "de"));
+  return `<section class="card"><h3>Fortschritt je Thema</h3><p class="sub">Anteil der Wörter, die du schon gelernt hast.</p>
+    <ul class="bars topicbars">${rows.map(([t, g]) => `<li><span>${t === "Ohne Thema" ? esc(t) : emo(t) + esc(t)}</span>
+      <span class="track"><i style="width:${g.learned / g.all * 100}%"></i></span><b>${g.learned}/${g.all}</b></li>`).join("")}</ul></section>`;
+}
+
+function viewStats() {
+  const main = $("main");
+  if (!S.words.length) return emptyWords(main);
+  const learned = S.words.filter(w => w.due).length, sure = S.words.filter(w => w.interval >= 21).length, s = streak(activeDays());
+  const pct = t => t.answers.filter(a => a.ok).length / t.answers.length * 100;
+  const avg = S.tests.length ? Math.round(S.tests.reduce((a, t) => a + pct(t), 0) / S.tests.length) : null;
+  $("#stats").textContent = `${learned} von ${S.words.length} gelernt`;
+  main.innerHTML = `<div class="tiles">
+      <div class="tile"><b>${s}</b> <span>${s === 1 ? "Tag" : "Tage"} in Folge</span></div>
+      <div class="tile"><b>${learned}</b> <span>gelernt</span></div>
+      <div class="tile"><b>${sure}</b> <span>sicher (≥ 3 Wochen)</span></div>
+      <div class="tile"><b>${avg === null ? "–" : avg + " %"}</b> <span>im Test richtig</span></div></div>
+    ${heatmap()}${growth(main.clientWidth - 48)}${topicProgress()}`;
+  const read = $("#cal-read"), cal = $("#cal");
+  const showDay = e => { const c = e.target.closest("[data-tip]"); if (!c) return; cal.querySelector(".sel")?.classList.remove("sel"); c.classList.add("sel"); read.textContent = c.dataset.tip; };
+  cal.addEventListener("pointerover", showDay); cal.addEventListener("click", showDay);
+  const svg = $("#growth"); if (!svg) return;
+  const pts = svg.querySelector(".line").getAttribute("points").split(" ").map(p => p.split(",").map(Number));
+  const firsts = S.words.map(w => w.learned_on).filter(Boolean).sort(), n = pts.length - 1;
+  const move = e => {
+    const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * svg.viewBox.baseVal.width;
+    let i = 0; for (let j = 1; j < pts.length; j++) if (Math.abs(pts[j][0] - vx) < Math.abs(pts[i][0] - vx)) i = j;
+    const d = day(i - n), v = firsts.filter(f => f <= d).length;
+    const cross = $("#cross"), dot = $("#dot");
+    cross.setAttribute("x1", pts[i][0]); cross.setAttribute("x2", pts[i][0]); dot.setAttribute("cx", pts[i][0]); dot.setAttribute("cy", pts[i][1]);
+    cross.removeAttribute("hidden"); dot.removeAttribute("hidden"); /* SVG kennt .hidden nicht */ $("#growth-read").textContent = `${wd(d)}: ${v} ${v === 1 ? "Wort" : "Wörter"}`;
+  };
+  svg.addEventListener("pointermove", move); svg.addEventListener("pointerdown", move);
+}
+
 /* ---------- Anmeldung und Start ---------- */
 function viewLogin() {
   document.body.classList.add("out");
@@ -634,8 +757,7 @@ async function start() {
   // Offline ohne gültige Anmeldung (abgelaufen) trotzdem mit dem gespeicherten Stand lernen
   const offlineOnly = !session && !navigator.onLine && hasCache();
   if (!session && !offlineOnly) return viewLogin();
-  $("#user").textContent = session?.user.email || "";
-  $("#settings").hidden = !session;
+  S.email = session?.user.email || "";
   if (session) await sync().catch(console.error); // Offline Gelerntes zuerst senden
   try { [S.words, S.tests, S.activity] = await Promise.all([loadWords(), loadTests(), loadActivity()]); }
   catch (x) { $("main").innerHTML = `<section class="card"><p class="err">Deine Vokabeln sind gerade nicht erreichbar. Lade die Seite in ein paar Minuten neu.</p></section>`; return console.error(x); }

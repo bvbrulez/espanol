@@ -38,10 +38,8 @@ header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:8px 0
 h1{margin:0;margin-right:auto;font-size:2.125rem;line-height:1.05;font-weight:800;letter-spacing:-.03em;
   background:linear-gradient(100deg,var(--red) 0 55%,var(--sun) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 h1 span{color:inherit}
-.meta{order:3;width:100%;display:flex;justify-content:space-between;gap:12px;font-size:.9375rem}
+.meta{order:3;width:100%;display:flex;align-items:center;gap:10px;font-size:.9375rem}
 .meta>*{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#user{flex:0 1 auto}
-.theme{display:flex;align-items:center;gap:8px;font-size:.875rem;font-weight:600;color:var(--sub);cursor:pointer}
 [role=switch]{position:relative;width:51px;min-height:31px;height:31px;padding:0;border-radius:99px;background:var(--fill);flex:none}
 [role=switch]::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgb(0 0 0/.2);transition:transform .25s var(--ease)}
 [role=switch][aria-checked=true]{background:var(--ok)}
@@ -52,7 +50,7 @@ h3{margin:20px 0 8px;font-size:1.125rem;letter-spacing:-.01em}
 p{margin:8px 0}
 
 /* Navigation: Handy = durchscheinende Tab-Leiste unten, breit = Segmente oben */
-nav{position:fixed;inset:auto 0 0;z-index:10;display:grid;grid-template-columns:repeat(4,1fr);height:var(--tabbar);padding:6px 8px env(safe-area-inset-bottom);
+nav{position:fixed;inset:auto 0 0;z-index:10;display:grid;grid-template-columns:repeat(5,1fr);height:var(--tabbar);padding:6px 8px env(safe-area-inset-bottom);
   background:var(--bar);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border-top:.5px solid var(--line)}
 nav a{display:grid;justify-items:center;align-content:center;gap:2px;color:var(--sub);text-decoration:none;font-size:.6875rem;font-weight:600;letter-spacing:.01em;border-radius:12px;transition:color .2s,transform .1s var(--ease)}
 nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -63,10 +61,11 @@ body.out nav,body.out #stats{display:none}
 @media (min-width:760px){
   body{padding-bottom:48px}
   header{max-width:1080px}
-  .meta{order:0;width:auto;gap:16px}
-  nav{position:sticky;top:12px;inset:auto;margin:4px auto 24px;width:max-content;height:auto;grid-template-columns:repeat(4,auto);gap:2px;padding:4px;border:0;border-radius:99px;
+  .meta{order:0;width:auto;gap:12px;margin-left:auto}
+  #settings{order:1}
+  nav{position:sticky;top:12px;inset:auto;margin:4px auto 24px;width:max-content;height:auto;grid-template-columns:repeat(5,auto);gap:2px;padding:4px;border:0;border-radius:99px;
     box-shadow:var(--shadow),0 0 0 .5px var(--line)}
-  nav a{grid-auto-flow:column;gap:6px;padding:8px 18px;font-size:.9375rem;border-radius:99px}
+  nav a{grid-auto-flow:column;gap:6px;padding:8px 16px;font-size:.9375rem;border-radius:99px}
   nav svg{width:20px;height:20px}
   nav a[aria-current=page]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.12)}
   nav a[aria-current=page] svg{color:var(--red)}
@@ -95,7 +94,6 @@ button:disabled{opacity:.45}
 @media (hover:hover){button:hover:not(:disabled){filter:brightness(1.04)}.primary:hover:not(:disabled){filter:brightness(1.08)}}
 .wide{width:100%;margin-top:20px;min-height:52px;border-radius:16px}
 .quiet{background:none;color:var(--blue);margin-top:12px;padding-inline:0;font-size:.9375rem;min-height:40px}
-.quiet#speak::before{content:"🔊 ";font-size:.9em}
 .danger{background:none;color:var(--red);margin-right:auto;padding-inline:4px}
 .link{background:none;border:0;padding:0;min-height:0;color:var(--blue);font-weight:600}
 .grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:24px}
@@ -227,15 +225,97 @@ hr~*,.verdict,.verb[open]>:not(summary){animation:rise .35s var(--ease) both}
 }
 @media (prefers-reduced-transparency:reduce){nav,#toast{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-contrast:more){:root{--line:light-dark(#8e8e93,#8e8e93)}.card,.chip{box-shadow:0 0 0 1px var(--line)}input{box-shadow:inset 0 0 0 1px var(--line)}}
+
+/* Symbole */
+.emo{margin-right:.4em}
+svg.ic{width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:.35em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.ic .fill{fill:currentColor;stroke:none}
+svg.ic.flame{color:#ff7a1a;width:1.2em;height:1.2em;margin-right:.2em}
+svg.ic.okc{color:var(--ok);margin:0}
+.quiet{display:inline-flex;align-items:center}
+/* Konto-Menü */
+.account{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px}
+.account p{margin:0;overflow:hidden;text-overflow:ellipsis}
+.avatar{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;font-weight:700;font-size:1.2rem;color:#fff;background:linear-gradient(135deg,var(--red),var(--sun))}
+.row-switch{display:flex;align-items:center;gap:10px;font-weight:600;margin:4px 0 8px;cursor:pointer}
+.row-switch span{flex:1}
+.row-switch svg.ic{color:var(--sub);margin:0}
+/* Lernkarte als Mittelpunkt */
+.stack{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px;margin:4px 4px 10px;font-size:.875rem}
+.stack .sub{margin:0;font-variant-numeric:tabular-nums}
+.card.learn{min-height:min(58dvh,520px);display:flex;flex-direction:column;justify-content:center;padding:28px 24px}
+.card.learn .word{font-size:clamp(2.6rem,11vw,3.75rem)}
+.card-top{position:absolute;top:18px;left:24px}
+.card.learn:has(.card-top){padding-top:56px}
+/* Themen */
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:.8125rem;font-weight:600;white-space:nowrap;color:var(--ink);background:color-mix(in srgb,var(--c) 18%,transparent)}
+.chips.topics{display:flex;gap:8px;overflow-x:auto;margin:-4px -24px 14px;padding:4px 24px;scrollbar-width:none;scroll-snap-type:x proximity}
+.chips.topics::-webkit-scrollbar{display:none}
+.chips.topics .chip{flex:none;scroll-snap-align:start;min-height:36px;padding:6px 14px;border-radius:99px;font-size:.875rem;background:var(--fill);color:var(--ink);--c:var(--ink)}
+.chips.topics .chip small{color:var(--sub);font-weight:500;margin-left:2px}
+.chips.topics .chip[aria-pressed=true]{background:color-mix(in srgb,var(--c) 22%,var(--card));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 70%,transparent)}
+.chips.topics .chip[data-topic=""][aria-pressed=true]{background:var(--ink);color:var(--card)}
+.chips.topics .chip[data-topic=""][aria-pressed=true] small{color:inherit}
+.row .pill{flex:none}
+/* Ergebnis-Ring */
+.ring{position:relative;width:150px;height:150px;margin:8px auto 12px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:12}
+.ring .bg{stroke:var(--fill)}
+.ring .fg{stroke:url(#rg);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:calc(100 - var(--p));animation:ring 1s .15s var(--ease) backwards}
+.ring>span{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring b{font-size:2rem;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ring small{color:var(--sub);font-size:.8125rem}
+@keyframes ring{from{stroke-dashoffset:100}}
+.confetti{position:absolute;left:50%;top:50%;pointer-events:none}
+.confetti i{position:absolute;width:8px;height:14px;margin:-7px -4px;border-radius:2px;background:var(--c);opacity:0;animation:burst 1.1s 1s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes burst{0%{opacity:1;transform:rotate(var(--a)) translateY(0) scale(.6)}70%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(var(--d) * -1)) rotate(180deg) scale(1)}}
+/* Statistik */
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:16px}
+.tile{background:var(--card);border-radius:18px;padding:16px;box-shadow:var(--shadow);display:grid;gap:2px}
+.tile b{font-size:1.75rem;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tile span{color:var(--sub);font-size:.8125rem}
+@media (min-width:760px){.tiles{grid-template-columns:repeat(4,1fr)}}
+.cal{display:grid;grid-template-columns:auto 1fr;gap:4px 6px;margin-top:12px;max-width:540px;font-size:.6875rem;color:var(--sub)}
+.cal-m{grid-column:2;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
+.cal-m span{white-space:nowrap;overflow:visible}
+.cal-d{display:grid;grid-template-rows:repeat(7,1fr);gap:3px;line-height:1}
+.cal-d span{display:flex;align-items:center}
+.cal-g{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
+.cal-g i,.legend i{display:block;aspect-ratio:1;border-radius:3px;background:var(--fill)}
+.cal-g i{cursor:pointer}
+.l1{background:color-mix(in srgb,var(--ok) 30%,var(--fill))!important}
+.l2{background:color-mix(in srgb,var(--ok) 55%,var(--fill))!important}
+.l3{background:color-mix(in srgb,var(--ok) 78%,var(--fill))!important}
+.l4{background:var(--ok)!important}
+.cal-g i.today{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.cal-g i.sel{outline:2px solid var(--blue);outline-offset:1px}
+.cal-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.legend{display:inline-flex;align-items:center;gap:3px;font-size:.75rem}
+.legend i{width:11px}
+.readout{min-height:1.4em;margin:6px 0 0;font-size:.875rem;font-variant-numeric:tabular-nums;color:var(--ink)}
+.chart{display:block;width:100%;height:auto;margin-top:12px;touch-action:pan-y;overflow:visible}
+.chart .grid line{stroke:var(--line);stroke-width:1}
+.chart text{fill:var(--sub);font-size:12px}
+.chart .area{fill:color-mix(in srgb,var(--blue) 14%,transparent)}
+.chart .line{fill:none;stroke:var(--blue);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.chart .end{fill:var(--blue);stroke:var(--card);stroke-width:2}
+.chart [hidden]{display:none}
+.chart .cross{stroke:var(--sub);stroke-width:1;stroke-dasharray:3 3}
+.chart .dot{fill:var(--card);stroke:var(--blue);stroke-width:2.5}
+.table summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:.875rem;margin-top:8px}
+.table table{width:100%;border-collapse:collapse;margin-top:8px;font-size:.875rem;font-variant-numeric:tabular-nums}
+.table th,.table td{text-align:left;padding:6px 4px;border-bottom:.5px solid var(--line)}
+.topicbars li{grid-template-columns:minmax(0,11em) 1fr 3.5em}
+.topicbars li>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topicbars .track i{background:var(--ok)}
 </style>
 </head>
 <body>
 <header><h1>Espa<span>ñ</span>ol</h1>
-  <div class="meta"><span class="sub" id="stats"></span><span class="sub"><span class="tag" id="net" hidden>offline</span> <span id="user"></span></span></div>
-  <label class="theme">🌙<button type="button" role="switch" id="theme" aria-checked="false" aria-label="Dunkelmodus"></button></label>
-  <button type="button" class="round" id="settings" aria-label="Einstellungen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-</header>
-<nav aria-label="Bereiche"><a href="#lernen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h11a2 2 0 0 1 2 2v11"/><rect x="4" y="7" width="13" height="13" rx="2"/></svg><span>Lernen</span></a><a href="#test"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg><span>Test</span></a><a href="#vokabeln"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h10.5M9 8.5h5"/></svg><span>Vokabeln</span></a><a href="#verben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 18 4.5-12L13 18M5.8 14h5.4"/><path d="M15.5 11.5c.6-1 1.6-1.5 2.7-1.5 1.6 0 2.8 1 2.8 2.7V18m0-3.2c-.7-.4-1.6-.6-2.5-.6-1.5 0-2.8.7-2.8 2.1 0 1.2 1 1.9 2.1 1.9 1.4 0 2.6-.8 3.2-2"/></svg><span>Verben</span></a></nav>
+  <button type="button" class="round" id="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <div class="meta"><span class="sub" id="stats"></span><span class="tag" id="net" hidden>offline</span></div></header>
+<nav aria-label="Bereiche"><a href="#lernen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h11a2 2 0 0 1 2 2v11"/><rect x="4" y="7" width="13" height="13" rx="2"/></svg><span>Lernen</span></a><a href="#test"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg><span>Test</span></a><a href="#vokabeln"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h10.5M9 8.5h5"/></svg><span>Vokabeln</span></a><a href="#verben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 18 4.5-12L13 18M5.8 14h5.4"/><path d="M15.5 11.5c.6-1 1.6-1.5 2.7-1.5 1.6 0 2.8 1 2.8 2.7V18m0-3.2c-.7-.4-1.6-.6-2.5-.6-1.5 0-2.8.7-2.8 2.1 0 1.2 1 1.9 2.1 1.9 1.4 0 2.6-.8 3.2-2"/></svg><span>Verben</span></a><a href="#statistik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><rect x="5" y="11" width="3.5" height="6" rx="1"/><rect x="10.25" y="6" width="3.5" height="11" rx="1"/><rect x="15.5" y="9" width="3.5" height="8" rx="1"/></svg><span>Statistik</span></a></nav>
 <main><p class="sub">Lädt …</p></main>
 <footer><button type="button" id="install"><img src="icons/icon.svg" alt="">Aufs Handy speichern</button><p class="sub" id="version"></p></footer>
 <dialog id="sheet" class="sheet"></dialog>
