@@ -37,11 +37,59 @@ export function checkAnswer(given, expected) {
   return { ok: false, accent: false };
 }
 
-/** Gesprochene Antwort: aus den Varianten der Spracherkennung die erste richtige, sonst die wahrscheinlichste. */
+/** Gesprochene Antwort: aus den Varianten der Spracherkennung die erste richtige, sonst die wahrscheinlichste.
+ * expected: die richtige Lösung oder eine Prüffunktion (Antwort → richtig?). */
 export function pickHeard(alternatives, expected) {
+  const ok = typeof expected === "function" ? expected : a => checkAnswer(a, expected).ok;
   const alts = alternatives.map(a => String(a).trim()).filter(Boolean);
-  return alts.find(a => checkAnswer(a, expected).ok) ?? alts[0] ?? "";
+  return alts.find(ok) ?? alts[0] ?? "";
 }
+
+// Deutsche Bedeutungen eines Eintrags: "die Freundin (Partnerin)" → ["die freundin"]; Komma/Semikolon trennt.
+const meanings = de => String(de ?? "").toLowerCase().replace(/\([^)]*\)/g, "").split(/[,;]/).map(s => s.replace(/\s+/g, " ").trim()).filter(Boolean);
+export const sameMeaning = (a, b) => { const m = new Set(meanings(a)); return meanings(b).some(x => m.has(x)); };
+
+/**
+ * Antwort im Vokabeltest prüfen. Richtig ist das gefragte Wort, aber auch jedes andere eigene Wort
+ * mit derselben deutschen Bedeutung (gefragt "die Freundin": la amiga oder la novia).
+ * Liefert { ok, accent, other }: other = das andere Wort, wenn die Antwort darüber richtig war.
+ */
+export function checkTest(given, word, words) {
+  const r = checkAnswer(given, word.es);
+  if (r.ok) return { ...r, other: null };
+  for (const o of words) {
+    if (o === word || !sameMeaning(o.de, word.de)) continue;
+    const ro = checkAnswer(given, o.es);
+    if (ro.ok) return { ...ro, other: o.es };
+  }
+  return { ...r, other: null };
+}
+
+/** Mehrere Vokabeln aus Text: eine pro Zeile, Felder mit ";" oder Tab getrennt (Spanisch; Deutsch; Beispiel; Übersetzung; Thema). */
+export function parseBulk(text) {
+  const rows = [], errors = [];
+  String(text ?? "").split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim()) return;
+    const [es, de, ex, exde, topic] = line.split(/\t|;/).map(s => s.replace(/\s+/g, " ").trim());
+    if (!es || !de || es.length > 120 || de.length > 200) errors.push(i + 1);
+    else rows.push({ es, de, ex: ex || null, exde: exde || null, topic: topic || null });
+  });
+  return { rows, errors };
+}
+
+/** Tage in Folge mit Lernaktivität bis heute; hat man heute noch nichts gemacht, zählt die Serie bis gestern. days: Set von "JJJJ-MM-TT". */
+export function streak(days, today = day()) {
+  const base = new Date(today + "T12:00:00");
+  let k = days.has(today) ? 0 : 1, n = 0;
+  while (days.has(day(-k, base))) { n++; k++; }
+  return n;
+}
+
+/** CSV für Excel (Semikolon, Anführungszeichen nur wo nötig). rows: Array von Arrays. */
+export const toCsv = rows => rows.map(r => r.map(v => {
+  const s = String(v ?? "");
+  return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}).join(";")).join("\r\n") + "\r\n";
 
 /** Testergebnisse je Wort aus allen Tests: { tested, wrong, lastOk }. tests: älteste zuerst. */
 export function wordStats(tests) {

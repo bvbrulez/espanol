@@ -1,21 +1,21 @@
 // Oberfläche: Anmelden, Lernen, Test, Vokabeln
-import { addTest, addWords, deleteWord, loadTests, loadWords, sb, updateWord } from "./db.js";
-import { checkAnswer, pickHeard, day, next, pickTest, wordStats } from "./srs.js";
-import { PERSONS, PERSONS_DE, regular, VERBS } from "./verbs.js";
+import { addTest, addWords, deleteWord, hasCache, loadActivity, loadTests, loadWords, OfflineError, remember, saveActivity, sb, status, sync, updateWord } from "./db.js";
+import { checkAnswer, checkTest, day, next, parseBulk, pickHeard, pickTest, streak, toCsv, wordStats } from "./srs.js";
+import { conjugate, participleIrregular, PERSONS, PERSONS_DE, regular, TENSES, verbQuestion, VERBS } from "./verbs.js";
 import { BASIS } from "./words.js";
 import { BUILT, VERSION } from "./version.js";
 
 const NEW_PER_DAY = 10;
 const $ = sel => document.querySelector(sel);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const S = { words: [], tests: [], learn: null, test: null, edit: null, filter: "", verbQ: "", verbKind: "alle" };
+const S = { words: [], tests: [], activity: [], learn: null, test: null, topic: "", edit: null, filter: "", bulkOpen: false, verbQ: "", verbKind: "alle", tense: "praesens", vtest: null };
 
 let toastT;
 function toast(msg) {
   const t = $("#toast"); t.textContent = msg; t.hidden = false;
   clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3000);
 }
-const fail = x => { console.error(x); toast("Das hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal."); };
+const fail = x => { console.error(x); toast(x instanceof OfflineError ? "Dafür brauchst du eine Verbindung zum Internet." : "Das hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal."); };
 
 function speak(text) {
   try {
@@ -61,6 +61,24 @@ addEventListener("hashchange", () => {
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) $("main").animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" });
 });
 
+/* ---------- Tagesziel und Serie ---------- */
+const DAILY_GOAL = 20;
+const todayCards = () => S.activity.find(a => a.day === day())?.cards || 0;
+const activeDays = () => new Set([...S.activity.filter(a => a.cards > 0).map(a => a.day), ...S.tests.map(t => day(0, new Date(t.at)))]);
+function goalCard() {
+  const n = todayCards(), s = streak(activeDays());
+  return `<section class="card goal"><div><b>${s ? `🔥 ${s} ${s === 1 ? "Tag" : "Tage"} in Folge` : "Heute geht's los"}</b>
+    <span class="sub">Tagesziel: ${Math.min(n, DAILY_GOAL)} von ${DAILY_GOAL} Karten${n >= DAILY_GOAL ? " ✓" : ""}</span></div>
+    <span class="track"><i style="width:${Math.min(100, n / DAILY_GOAL * 100)}%"></i></span></section>`;
+}
+function countCard() {
+  const t = day();
+  let a = S.activity.find(x => x.day === t);
+  if (!a) S.activity.push(a = { day: t, cards: 0 });
+  a.cards++;
+  saveActivity(t, a.cards).catch(console.error); // nur Statistik: ein Fehler hier soll das Lernen nicht stören
+}
+
 /* ---------- Lernen ---------- */
 function buildQueue() {
   const t = day();
@@ -80,20 +98,26 @@ function viewLearn() {
   $("#stats").textContent = `${L.queue.length - fresh} fällig · ${fresh} neu`;
   if (!L.queue.length) {
     const tomorrow = S.words.filter(w => w.due && w.due <= day(1)).length;
-    main.innerHTML = `<section class="card center"><p class="word">¡Hecho!</p><p class="sub">Für heute bist du fertig. Morgen sind ${tomorrow} Wörter fällig.</p>
+    main.innerHTML = `${goalCard()}<section class="card center"><p class="word">¡Hecho!</p><p class="sub">Für heute bist du fertig. Morgen sind ${tomorrow} Wörter fällig.</p>
       ${S.words.some(w => !w.due) ? `<button type="button" id="more">10 weitere neue Wörter</button>` : ""}</section>`;
     $("#more")?.addEventListener("click", () => { S.learn.extra += 10; buildQueue(); render(); });
     return;
   }
   const w = L.queue[0];
-  main.innerHTML = `<section class="card">
+  main.innerHTML = `${goalCard()}<section class="card">
     <p class="word" lang="es">${esc(w.es)}</p>${w.ex ? `<p class="ex" lang="es">${esc(w.ex)}</p>` : ""}
-    <button type="button" class="quiet" id="speak">Anhören</button>
+    <div class="btn-row"><button type="button" class="quiet" id="speak">Anhören</button>${SR ? `<button type="button" class="quiet" id="say" aria-pressed="false">🎤 Aussprache üben</button>` : ""}</div>
+    <p class="verdict" id="heard" hidden></p>
     ${L.shown ? `<hr><p class="de">${esc(w.de)}</p>${w.exde ? `<p class="sub">${esc(w.exde)}</p>` : ""}
       <div class="grades">${["Nochmal", "Schwer", "Gut", "Leicht"].map((l, g) => `<button type="button" data-g="${g}">${l}<small>${label(next(w, g))}</small></button>`).join("")}</div>`
     : `<button type="button" class="primary wide" id="show">Antwort zeigen</button>`}
   </section>`;
   $("#speak").addEventListener("click", () => speak(w.ex ? `${w.es}. ${w.ex}` : w.es));
+  $("#say")?.addEventListener("click", e => listen(e.currentTarget, alts => {
+    const h = pickHeard(alts, w.es), ok = checkAnswer(h, w.es).ok, el = $("#heard");
+    el.className = `verdict ${ok ? "ok" : "no"}`; el.hidden = false;
+    el.innerHTML = ok ? `Gut ausgesprochen: <b lang="es">${esc(h)}</b>` : `Verstanden: <b lang="es">${esc(h)}</b>. Versuch es noch einmal.`;
+  }));
   $("#show")?.addEventListener("click", reveal);
   for (const b of document.querySelectorAll("[data-g]")) b.addEventListener("click", () => grade(Number(b.dataset.g)));
   ($("#show") || $("[data-g='2']")).focus();
@@ -109,6 +133,7 @@ async function grade(g) {
     const saved = await updateWord(w.id, { ...n, due: day(n.interval), learned_on: w.learned_on || day() });
     Object.assign(w, saved);
   } catch (x) { fail(x); render(); return; }
+  countCard();
   L.queue.shift();
   if (n.interval === 0) L.queue.splice(Math.min(L.queue.length, 3), 0, w); // „Nochmal“: ein paar Karten später wieder
   L.shown = false; render();
@@ -121,10 +146,13 @@ function viewTest() {
   $("#stats").textContent = `${S.tests.length} ${S.tests.length === 1 ? "Test" : "Tests"}`;
   if (!S.words.length) return emptyWords(main);
   if (!T) {
+    const ts = topics(), pool = S.topic ? S.words.filter(x => x.topic === S.topic) : S.words;
     main.innerHTML = `<section class="card"><h2>Vokabeltest</h2>
-      <p class="sub">${Math.min(TEST_SIZE, S.words.length)} Wörter, Deutsch → Spanisch. Du tippst das spanische Wort; Artikel, Groß- und Kleinschreibung zählen nicht. Zuerst kommen die Wörter, die dir schwerfallen.</p>
-      <button type="button" class="primary wide" id="start">Test starten</button></section>${stats()}`;
-    $("#start").addEventListener("click", () => { S.test = { list: pickTest(S.words, S.tests, TEST_SIZE), i: 0, answers: [], checked: null }; render(); });
+      <p class="sub">${Math.min(TEST_SIZE, pool.length)} Wörter, Deutsch → Spanisch. Du tippst oder sprichst das spanische Wort; Artikel, Groß- und Kleinschreibung zählen nicht. Zuerst kommen die Wörter, die dir schwerfallen.</p>
+      ${ts.length ? `<label class="f">Thema<select id="topic"><option value="">Alle Themen (${S.words.length})</option>${ts.map(t => `<option value="${esc(t)}" ${t === S.topic ? "selected" : ""}>${esc(t)} (${S.words.filter(x => x.topic === t).length})</option>`).join("")}</select></label>` : ""}
+      <button type="button" class="primary wide" id="start" ${pool.length ? "" : "disabled"}>Test starten</button></section>${stats()}`;
+    $("#topic")?.addEventListener("change", e => { S.topic = e.target.value; render(); });
+    $("#start").addEventListener("click", () => { S.test = { list: pickTest(pool, S.tests, TEST_SIZE), i: 0, answers: [], checked: null }; render(); });
     return;
   }
   if (T.done) return result(main, T);
@@ -137,7 +165,8 @@ function viewTest() {
       <label class="f" for="given">Auf Spanisch${SR && !c ? " – tippen oder sprechen" : ""}</label>
       <div class="answer-row"><input id="given" lang="es" autocapitalize="off" autocorrect="off" spellcheck="false" ${c ? "readonly" : ""} value="${esc(c?.given || "")}">
         ${SR && !c ? `<button type="button" class="mic" id="mic" aria-label="Antwort sprechen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>` : ""}</div>
-      ${c ? `<p class="verdict ${c.ok ? "ok" : "no"}">${c.ok ? (c.accent ? "Richtig, achte auf die Akzente: " : "Richtig: ") : "Leider falsch. Richtig: "}<b lang="es">${esc(w.es)}</b></p>` : ""}
+      ${c ? `<p class="verdict ${c.ok ? "ok" : "no"}">${c.other ? `Auch richtig: <b lang="es">${esc(c.other)}</b> hat dieselbe Bedeutung. Gesucht war: `
+        : c.ok ? (c.accent ? "Richtig, achte auf die Akzente: " : "Richtig: ") : "Leider falsch. Richtig: "}<b lang="es">${esc(w.es)}</b></p>` : ""}
       <button type="submit" class="primary wide">${c ? (T.i + 1 < T.list.length ? "Weiter" : "Ergebnis ansehen") : "Prüfen"}</button>
     </form>
     <button type="button" class="quiet" id="quit">Test abbrechen</button></section>`;
@@ -145,7 +174,7 @@ function viewTest() {
   $("#answer").addEventListener("submit", async e => {
     e.preventDefault();
     if (!T.checked) {
-      const r = checkAnswer(inp.value, w.es);
+      const r = checkTest(inp.value, w, S.words);
       T.checked = { given: inp.value.trim(), ...r };
       T.answers.push({ word_id: w.id, es: w.es, de: w.de, given: T.checked.given, ok: r.ok, accent: r.accent });
       if (r.ok) speak(w.es);
@@ -156,7 +185,7 @@ function viewTest() {
     try { S.tests.push(await addTest(T.answers)); T.done = true; render(); }
     catch (x) { T.i--; fail(x); } // Antworten bleiben; „Ergebnis ansehen“ versucht es erneut
   });
-  $("#mic")?.addEventListener("click", e => listen(e.currentTarget, alts => { inp.value = pickHeard(alts, w.es); $("#answer").requestSubmit(); }));
+  $("#mic")?.addEventListener("click", e => listen(e.currentTarget, alts => { inp.value = pickHeard(alts, a => checkTest(a, w, S.words).ok); $("#answer").requestSubmit(); }));
   $("#quit").addEventListener("click", () => { rec?.abort(); S.test = null; render(); });
   (c ? $("#answer button") : inp).focus();
 }
@@ -205,25 +234,39 @@ function stats() {
 }
 
 /* ---------- Vokabeln ---------- */
+const topics = () => [...new Set(S.words.map(w => w.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de"));
+// shortcut: gelöschte Startpaket-Wörter werden wieder angeboten; falls das stört, Auswahl "nicht mehr anbieten" merken
+const missingBasis = () => { const have = new Set(S.words.map(w => w.es)); return BASIS.filter(r => !have.has(r[0])); };
+async function addBasis(rows, btn) {
+  btn.disabled = true;
+  try {
+    S.words.push(...await addWords(rows.map(([es, de, ex, exde, topic]) => ({ es, de, ex, exde, topic, source: "basis" }))));
+    S.learn = null; toast(`${rows.length} Wörter übernommen`); render();
+  } catch (x) { btn.disabled = false; fail(x); }
+}
+function download(name, text) {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" })), download: name });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const exportWords = () => download(`vokabeln-${day()}.csv`, toCsv([["Spanisch", "Deutsch", "Beispielsatz", "Übersetzung", "Thema", "Herkunft", "Abstand (Tage)", "Nächste Wiederholung", "Angelegt"],
+  ...S.words.map(w => [w.es, w.de, w.ex, w.exde, w.topic, w.source === "basis" ? "Startpaket" : "eigene", w.interval, w.due, w.created_at?.slice(0, 10)])]));
+const exportTests = () => download(`tests-${day()}.csv`, toCsv([["Datum", "Spanisch", "Deutsch", "Deine Antwort", "Richtig"],
+  ...S.tests.flatMap(t => t.answers.map(a => [new Date(t.at).toLocaleString("de-DE"), a.es, a.de, a.given, a.ok ? "ja" : "nein"]))]));
+
 function emptyWords(main) {
   $("#stats").textContent = "";
   main.innerHTML = `<section class="card center"><h2>Noch keine Vokabeln</h2>
     <p class="sub">Übernimm das Startpaket mit ${BASIS.length} Wörtern oder trag unter „Vokabeln“ deine eigenen ein.</p>
     <button type="button" class="primary wide" id="basis">Startpaket übernehmen</button></section>`;
-  $("#basis").addEventListener("click", async e => {
-    e.target.disabled = true;
-    try {
-      S.words.push(...await addWords(BASIS.map(([es, de, ex, exde]) => ({ es, de, ex, exde, source: "basis" }))));
-      S.learn = null; toast(`${BASIS.length} Wörter übernommen`); render();
-    } catch (x) { e.target.disabled = false; fail(x); }
-  });
+  $("#basis").addEventListener("click", e => addBasis(BASIS, e.target));
 }
 
 function viewWords() {
   const main = $("main"), w = S.edit;
   $("#stats").textContent = `${S.words.length} Wörter`;
   const q = S.filter.toLowerCase();
-  const list = S.words.filter(x => !q || x.es.toLowerCase().includes(q) || x.de.toLowerCase().includes(q)).slice().reverse();
+  const list = S.words.filter(x => !q || [x.es, x.de, x.topic].some(f => f?.toLowerCase().includes(q))).slice().reverse();
+  const missing = S.words.length ? missingBasis() : [];
   main.innerHTML = `<form class="card" id="wform" autocomplete="off">
       <h2>${w ? "Vokabel ändern" : "Neue Vokabel"}</h2>
       <div class="grid">
@@ -231,7 +274,9 @@ function viewWords() {
         <label class="f">Deutsch<input id="de" required maxlength="200" placeholder="z. B. der Apfel" value="${esc(w?.de)}"></label>
         <label class="f">Beispielsatz (optional)<input id="ex" lang="es" maxlength="300" placeholder="z. B. Como una manzana." value="${esc(w?.ex)}"></label>
         <label class="f">Übersetzung (optional)<input id="exde" maxlength="300" placeholder="z. B. Ich esse einen Apfel." value="${esc(w?.exde)}"></label>
+        <label class="f">Thema (optional)<input id="topic" maxlength="40" list="topics" placeholder="z. B. Essen & Trinken" value="${esc(w?.topic)}"></label>
       </div>
+      <datalist id="topics">${topics().map(t => `<option value="${esc(t)}">`).join("")}</datalist>
       <p class="sub">Mehrere richtige Antworten trennst du mit Komma, z. B. „el niño, la niña“.</p>
       <p class="err" id="err" hidden></p>
       <div class="actions">
@@ -239,14 +284,22 @@ function viewWords() {
         <button type="submit" class="primary">${w ? "Ändern" : "Speichern"}</button>
       </div>
     </form>
+    <details class="card bulk" id="bulkbox" ${S.bulkOpen ? "open" : ""}><summary>Mehrere auf einmal einfügen</summary>
+      <p class="sub">Eine Vokabel pro Zeile: <i>Spanisch; Deutsch; Beispielsatz; Übersetzung; Thema</i>. Nur die ersten beiden sind Pflicht. Aus einer Tabelle kopierte Spalten gehen auch.</p>
+      <textarea id="bulk" rows="6" lang="es" autocapitalize="off" spellcheck="false" aria-label="Vokabeln, eine pro Zeile" placeholder="la manzana; der Apfel&#10;el queso; der Käse; Me gusta el queso.; Ich mag Käse.; Essen &amp; Trinken"></textarea>
+      <p class="err" id="bulk-err" hidden></p>
+      <button type="button" class="primary" id="bulk-add">Übernehmen</button></details>
     <section class="card"><input id="filter" type="search" placeholder="In ${S.words.length} Wörtern suchen" value="${esc(S.filter)}" aria-label="Vokabeln durchsuchen">
       ${S.words.length ? "" : `<p class="sub">Noch keine Vokabeln. <button type="button" class="link" id="basis">Startpaket mit ${BASIS.length} Wörtern übernehmen</button></p>`}
-      <ul class="rows" id="list">${list.map(x => `<li><button type="button" class="row" data-id="${x.id}"><span><b lang="es">${esc(x.es)}</b> · ${esc(x.de)}</span><span class="sub">${x.source === "basis" ? "Startpaket" : "eigene"}</span></button></li>`).join("")}</ul></section>`;
+      ${missing.length ? `<p class="sub"><button type="button" class="link" id="basis-more">${missing.length} neue ${missing.length === 1 ? "Wort" : "Wörter"} aus dem Startpaket übernehmen</button></p>` : ""}
+      <ul class="rows" id="list">${list.map(x => `<li><button type="button" class="row" data-id="${x.id}"><span><b lang="es">${esc(x.es)}</b> · ${esc(x.de)}</span><span class="sub">${esc(x.topic || (x.source === "basis" ? "Startpaket" : "eigene"))}</span></button></li>`).join("")}</ul></section>
+    <section class="card"><h3>Sicherung</h3><p class="sub">Deine Daten als CSV-Datei, z. B. für Excel.</p>
+      <div class="btn-row"><button type="button" id="csv-words" ${S.words.length ? "" : "disabled"}>Vokabeln als CSV</button><button type="button" id="csv-tests" ${S.tests.length ? "" : "disabled"}>Testergebnisse als CSV</button></div></section>`;
 
   const form = $("#wform"), err = $("#err"), val = id => $("#" + id).value.trim().replace(/\s+/g, " ");
   form.addEventListener("submit", async e => {
     e.preventDefault(); err.hidden = true;
-    const row = { es: val("es"), de: val("de"), ex: val("ex") || null, exde: val("exde") || null };
+    const row = { es: val("es"), de: val("de"), ex: val("ex") || null, exde: val("exde") || null, topic: val("topic") || null };
     if (S.words.some(x => x !== w && x.es === row.es && x.de === row.de)) { err.textContent = `„${row.es}“ mit dieser Bedeutung steht schon in deiner Liste.`; err.hidden = false; return; }
     const btn = form.querySelector("[type=submit]"); btn.disabled = true;
     try {
@@ -270,37 +323,104 @@ function viewWords() {
     S.edit = S.words.find(x => x.id === Number(b.dataset.id)); render(); scrollTo({ top: 0 }); $("#es").focus();
   });
   $("#basis")?.addEventListener("click", () => emptyWords(main));
+  $("#basis-more")?.addEventListener("click", e => addBasis(missing, e.target));
+  $("#bulkbox").addEventListener("toggle", e => { S.bulkOpen = e.target.open; });
+  $("#bulk-add").addEventListener("click", async e => {
+    const { rows, errors } = parseBulk($("#bulk").value), el = $("#bulk-err");
+    el.hidden = true;
+    if (errors.length) { el.textContent = `Zeile ${errors.join(", ")}: Spanisch und Deutsch sind Pflicht, getrennt durch ; oder Tab.`; el.hidden = false; return; }
+    const seen = new Set(S.words.map(x => x.es + "\u0000" + x.de));
+    const fresh = rows.filter(r => { const k = r.es + "\u0000" + r.de; return !seen.has(k) && seen.add(k); });
+    if (!fresh.length) { el.textContent = rows.length ? "Diese Vokabeln stehen alle schon in deiner Liste." : "Füge zuerst Vokabeln ein, eine pro Zeile."; el.hidden = false; return; }
+    e.target.disabled = true;
+    try {
+      S.words.push(...await addWords(fresh)); S.learn = null; S.bulkOpen = false;
+      toast(`${fresh.length} ${fresh.length === 1 ? "Vokabel" : "Vokabeln"} übernommen${rows.length > fresh.length ? `, ${rows.length - fresh.length} ${rows.length - fresh.length === 1 ? "war" : "waren"} schon da` : ""}`); render();
+    } catch (x) { e.target.disabled = false; fail(x); }
+  });
+  $("#csv-words").addEventListener("click", exportWords);
+  $("#csv-tests").addEventListener("click", exportTests);
   if (!w && !q) $("#es").focus();
 }
 
 /* ---------- Verben ---------- */
+// Abweichung von der Regel in der gewählten Zeit (Futur mit "ir a" ist immer regelmäßig)
+const irregularIn = (v, tense) => tense === "praesens" ? v.irregular : tense === "perfekt" && participleIrregular(v.inf);
+const VTEST_SIZE = 10;
+
 function viewVerbs() {
-  const main = $("main"), q = S.verbQ.toLowerCase();
+  const main = $("main"), q = S.verbQ.toLowerCase(), T = S.tense;
   $("#stats").textContent = `${VERBS.length} Verben`;
-  const list = VERBS.filter(v => (S.verbKind === "alle" || (S.verbKind === "unregelmäßig") === v.irregular) && (!q || v.inf.includes(q) || v.de.toLowerCase().includes(q)));
+  if (S.vtest) return verbTest(main);
+  const list = VERBS.filter(v => (S.verbKind === "alle" || (S.verbKind === "unregelmäßig") === irregularIn(v, T)) && (!q || v.inf.includes(q) || v.de.toLowerCase().includes(q)));
   const model = ["hablar", "comer", "vivir"].map(inf => regular(inf).map(f => [inf.slice(0, -2), f.slice(inf.length - 2)]));
-  const chip = k => `<button type="button" class="chip" data-kind="${k}" aria-pressed="${S.verbKind === k}">${k[0].toUpperCase() + k.slice(1)}</button>`;
-  main.innerHTML = `<section class="card"><h2>Verben im Präsens</h2>
-      <p class="sub">Regelmäßige Verben: Endung -ar, -er oder -ir abschneiden und die Endung der Person anhängen.</p>
+  const chip = (attr, k, label, on) => `<button type="button" class="chip" ${attr}="${k}" aria-pressed="${on}">${label}</button>`;
+  const intro = {
+    praesens: `<p class="sub">Regelmäßige Verben: Endung -ar, -er oder -ir abschneiden und die Endung der Person anhängen.</p>
       <table class="conj"><thead><tr><th></th><th>-ar · hablar</th><th>-er · comer</th><th>-ir · vivir</th></tr></thead>
-      <tbody>${PERSONS.map((p, i) => `<tr><th>${p.split(" / ")[0]}</th>${model.map(m => `<td lang="es">${m[i][0]}<b>${m[i][1]}</b></td>`).join("")}</tr>`).join("")}</tbody></table>
-    </section>
-    <div class="filters"><input id="vq" type="search" placeholder="Verb suchen" value="${esc(S.verbQ)}" aria-label="Verben durchsuchen">${["alle", "unregelmäßig", "regelmäßig"].map(chip).join("")}</div>
+      <tbody>${PERSONS.map((p, i) => `<tr><th>${p.split(" / ")[0]}</th>${model.map(m => `<td lang="es">${m[i][0]}<b>${m[i][1]}</b></td>`).join("")}</tr>`).join("")}</tbody></table>`,
+    perfekt: `<p class="sub">Perfekt (<i>ich habe gesprochen</i>): Form von <b lang="es">haber</b> + Partizip. Partizip: -ar → <b lang="es">-ado</b>, -er/-ir → <b lang="es">-ido</b>. Markiert sind die unregelmäßigen Partizipien.</p>
+      <table class="conj"><tbody>${PERSONS.map((p, i) => `<tr><th>${p.split(" / ")[0]}</th><td lang="es"><b>${["he", "has", "ha", "hemos", "habéis", "han"][i]}</b> hablado</td></tr>`).join("")}</tbody></table>`,
+    futur: `<p class="sub">Nahe Zukunft (<i>ich werde sprechen</i>): Form von <b lang="es">ir</b> + <b lang="es">a</b> + Infinitiv. Gilt für alle Verben gleich.</p>
+      <table class="conj"><tbody>${PERSONS.map((p, i) => `<tr><th>${p.split(" / ")[0]}</th><td lang="es"><b>${["voy", "vas", "va", "vamos", "vais", "van"][i]} a</b> hablar</td></tr>`).join("")}</tbody></table>`,
+  }[T];
+  main.innerHTML = `<div class="filters">${Object.entries(TENSES).map(([k, l]) => chip("data-tense", k, l, k === T)).join("")}</div>
+    <section class="card"><h2>${TENSES[T]}</h2>${intro}
+      <button type="button" class="primary wide" id="vstart">Verbtest starten · ${VTEST_SIZE} Fragen</button></section>
+    <div class="filters"><input id="vq" type="search" placeholder="Verb suchen" value="${esc(S.verbQ)}" aria-label="Verben durchsuchen">${["alle", "unregelmäßig", "regelmäßig"].map(k => chip("data-kind", k, k[0].toUpperCase() + k.slice(1), S.verbKind === k)).join("")}</div>
     ${list.map(v => {
-      const reg = regular(v.inf), ex = v.ex;
-      return `<details class="card verb"><summary><span><b lang="es">${esc(v.inf)}</b> · ${esc(v.de)}</span>${v.irregular ? `<span class="tag">unregelmäßig</span>` : ""}</summary>
-        <table class="conj"><tbody>${v.forms.map((f, i) => `<tr><th lang="es">${PERSONS[i]}<small>${PERSONS_DE[i]}</small></th><td lang="es">${f !== reg[i] ? `<mark>${esc(f)}</mark>` : esc(f)}</td></tr>`).join("")}</tbody></table>
-        ${v.note ? `<p class="sub">${esc(v.note)}</p>` : ""}
-        ${ex ? `<p lang="es"><b>${esc(ex[0])}</b></p><p class="sub">${esc(ex[1])}</p>` : ""}
-        <button type="button" class="quiet" data-say="${esc(v.forms.join(", "))}">Anhören</button></details>`;
+      const forms = conjugate(v, T), reg = T === "praesens" ? regular(v.inf) : forms, irr = irregularIn(v, T);
+      return `<details class="card verb"><summary><span><b lang="es">${esc(v.inf)}</b> · ${esc(v.de)}</span>${irr ? `<span class="tag">unregelmäßig</span>` : ""}</summary>
+        <table class="conj"><tbody>${forms.map((f, i) => `<tr><th lang="es">${PERSONS[i]}<small>${PERSONS_DE[i]}</small></th><td lang="es">${(T === "praesens" ? f !== reg[i] : irr) ? `<mark>${esc(f)}</mark>` : esc(f)}</td></tr>`).join("")}</tbody></table>
+        ${T === "praesens" && v.note ? `<p class="sub">${esc(v.note)}</p>` : ""}
+        ${T === "praesens" && v.ex ? `<p lang="es"><b>${esc(v.ex[0])}</b></p><p class="sub">${esc(v.ex[1])}</p>` : ""}
+        <button type="button" class="quiet" data-say="${esc(forms.join(", "))}">Anhören</button></details>`;
     }).join("") || `<section class="card"><p class="sub">Kein Verb gefunden.</p></section>`}
-    <p class="sub">Markiert: weicht von der Regel ab.</p>`;
+    ${T === "futur" ? "" : `<p class="sub">Markiert: weicht von der Regel ab.</p>`}`;
   $("#vq").addEventListener("input", e => {
     S.verbQ = e.target.value; const pos = e.target.selectionStart;
     render(); const f = $("#vq"); f.focus(); f.setSelectionRange(pos, pos);
   });
   for (const b of document.querySelectorAll("[data-kind]")) b.addEventListener("click", () => { S.verbKind = b.dataset.kind; render(); });
+  for (const b of document.querySelectorAll("[data-tense]")) b.addEventListener("click", () => { S.tense = b.dataset.tense; render(); });
   for (const b of document.querySelectorAll("[data-say]")) b.addEventListener("click", () => speak(b.dataset.say));
+  $("#vstart").addEventListener("click", () => {
+    S.vtest = { qs: Array.from({ length: VTEST_SIZE }, () => verbQuestion([T])), i: 0, right: 0, checked: null };
+    render(); scrollTo(0, 0);
+  });
+}
+
+function verbTest(main) {
+  const V = S.vtest;
+  if (V.i >= V.qs.length) {
+    main.innerHTML = `<section class="card center"><p class="sub">Verbtest · ${TENSES[V.qs[0].tense]}</p>
+      <p class="word">${V.right} von ${V.qs.length}</p><p class="sub">${Math.round(V.right / V.qs.length * 100)} % richtig</p>
+      <button type="button" class="primary wide" id="vagain">Neuer Verbtest</button><button type="button" class="quiet" id="vquit">Zurück zu den Verben</button></section>`;
+    $("#vagain").addEventListener("click", () => { S.vtest = { qs: V.qs.map(q => verbQuestion([q.tense])), i: 0, right: 0, checked: null }; render(); });
+    $("#vquit").addEventListener("click", () => { S.vtest = null; render(); });
+    return;
+  }
+  const q = V.qs[V.i], c = V.checked;
+  main.innerHTML = `<section class="card">
+    <p class="sub">Verbtest · ${TENSES[q.tense]} · Frage ${V.i + 1} von ${V.qs.length}</p>
+    <div class="track"><i style="width:${V.i / V.qs.length * 100}%"></i></div>
+    <p class="de big"><span lang="es">${esc(q.inf)}</span> · <span lang="es">${PERSONS[q.p]}</span></p>
+    <p class="sub">${esc(q.de)} · ${PERSONS_DE[q.p]}</p>
+    <form id="vanswer" autocomplete="off">
+      <label class="f">Form auf Spanisch<input id="vgiven" lang="es" autocapitalize="off" autocorrect="off" spellcheck="false" ${c ? "readonly" : ""} value="${esc(c?.given || "")}"></label>
+      ${c ? `<p class="verdict ${c.ok ? "ok" : "no"}">${c.ok ? (c.accent ? "Richtig, achte auf die Akzente: " : "Richtig: ") : "Leider falsch. Richtig: "}<b lang="es">${esc(q.answer)}</b></p>` : ""}
+      <button type="submit" class="primary wide">${c ? (V.i + 1 < V.qs.length ? "Weiter" : "Ergebnis ansehen") : "Prüfen"}</button>
+    </form>
+    <button type="button" class="quiet" id="vquit">Verbtest beenden</button></section>`;
+  const inp = $("#vgiven");
+  $("#vanswer").addEventListener("submit", e => {
+    e.preventDefault();
+    if (!V.checked) { const r = checkAnswer(inp.value, q.answer); V.checked = { given: inp.value.trim(), ...r }; if (r.ok) { V.right++; speak(q.answer); } }
+    else { V.checked = null; V.i++; }
+    render();
+  });
+  $("#vquit").addEventListener("click", () => { S.vtest = null; render(); });
+  (c ? $("#vanswer button") : inp).focus();
 }
 
 /* ---------- Anmeldung und Start ---------- */
@@ -326,14 +446,30 @@ function viewLogin() {
 async function start() {
   const { data: { session } } = await sb.auth.getSession();
   sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_IN" && !session || ev === "SIGNED_OUT") location.reload(); });
-  if (!session) return viewLogin();
-  $("#user").textContent = session.user.email || "";
-  $("#logout").hidden = false;
+  // Offline ohne gültige Anmeldung (abgelaufen) trotzdem mit dem gespeicherten Stand lernen
+  const offlineOnly = !session && !navigator.onLine && hasCache();
+  if (!session && !offlineOnly) return viewLogin();
+  $("#user").textContent = session?.user.email || "";
+  $("#logout").hidden = !session;
   $("#logout").addEventListener("click", () => sb.auth.signOut());
-  try { [S.words, S.tests] = await Promise.all([loadWords(), loadTests()]); }
+  if (session) await sync().catch(console.error); // Offline Gelerntes zuerst senden
+  try { [S.words, S.tests, S.activity] = await Promise.all([loadWords(), loadTests(), loadActivity()]); }
   catch (x) { $("main").innerHTML = `<section class="card"><p class="err">Deine Vokabeln sind gerade nicht erreichbar. Lade die Seite in ein paar Minuten neu.</p></section>`; return console.error(x); }
+  showNet();
+  if (status.offline) toast("Offline: Du lernst mit dem gespeicherten Stand. Änderungen werden später übertragen.");
+  addEventListener("online", async () => {
+    showNet();
+    if (offlineOnly) return location.reload(); // jetzt richtig anmelden
+    const n = await sync().catch(x => (console.error(x), 0));
+    if (n) toast(`${n} ${n === 1 ? "Änderung" : "Änderungen"} übertragen`);
+  });
+  addEventListener("offline", showNet);
+  // Stand fürs nächste Öffnen ohne Netz merken
+  addEventListener("pagehide", () => remember(S.words, S.tests, S.activity));
+  document.addEventListener("visibilitychange", () => document.hidden && remember(S.words, S.tests, S.activity));
   render();
 }
+const showNet = () => { $("#net").hidden = navigator.onLine; };
 
 document.addEventListener("keydown", e => {
   if (view() !== "lernen" || !S.learn?.queue.length || e.target.closest("input, textarea")) return;
@@ -343,3 +479,12 @@ document.addEventListener("keydown", e => {
 });
 speechSynthesis?.getVoices(); // Stimmen vorladen
 start();
+
+// Offline: Service Worker hält App und Bibliothek im Gerät. Was diese Seite schon geladen hat, gleich mit
+// ablegen, denn der Service Worker sieht erst die nächsten Abrufe.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(async () => {
+  const urls = new Set([location.pathname, ...performance.getEntriesByType("resource").map(e => e.name)
+    .filter(u => u.startsWith(location.origin) || u.startsWith("https://cdn.jsdelivr.net/"))]);
+  const c = await caches.open("espanol");
+  await Promise.all([...urls].map(u => c.add(u).catch(() => {})));
+}).catch(() => {});

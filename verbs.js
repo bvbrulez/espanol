@@ -1,8 +1,29 @@
 // Verben im Präsens. Regelmäßige werden nach ihrer Endung gebildet; unregelmäßige stehen mit allen Formen da.
 export const PERSONS = ["yo", "tú", "él / ella / usted", "nosotros", "vosotros", "ellos / ellas / ustedes"];
+export const TENSES = { praesens: "Präsens", perfekt: "Perfekt", futur: "Futur (ir a)" };
 export const PERSONS_DE = ["ich", "du", "er, sie, es; Sie", "wir", "ihr", "sie; Sie (mehrere)"];
 
 const ENDINGS = { ar: ["o", "as", "a", "amos", "áis", "an"], er: ["o", "es", "e", "emos", "éis", "en"], ir: ["o", "es", "e", "imos", "ís", "en"] };
+
+const HABER = ["he", "has", "ha", "hemos", "habéis", "han"];
+const IR_A = ["voy a", "vas a", "va a", "vamos a", "vais a", "van a"];
+// Unregelmäßige Partizipien der Verben in VERBS (der Rest: -ar → -ado, -er/-ir → -ido)
+const PARTICIPLE = { hacer: "hecho", decir: "dicho", ver: "visto", poner: "puesto", volver: "vuelto", abrir: "abierto", escribir: "escrito", leer: "leído", creer: "creído" };
+export const participle = inf => PARTICIPLE[inf] || inf.slice(0, -2) + (inf.endsWith("ar") ? "ado" : "ido");
+export const participleIrregular = inf => inf in PARTICIPLE;
+
+/** Alle sechs Formen eines Verbs in einer Zeit. */
+export function conjugate(v, tense) {
+  if (tense === "perfekt") return HABER.map(h => `${h} ${participle(v.inf)}`);
+  if (tense === "futur") return IR_A.map(a => `${a} ${v.inf}`);
+  return v.forms;
+}
+
+/** Eine Frage für den Verbtest: zufälliges Verb, zufällige Person, Zeit aus tenses. rnd für Tests austauschbar. */
+export function verbQuestion(tenses = Object.keys(TENSES), rnd = Math.random) {
+  const v = VERBS[Math.floor(rnd() * VERBS.length)], p = Math.floor(rnd() * 6), tense = tenses[Math.floor(rnd() * tenses.length)];
+  return { inf: v.inf, de: v.de, p, tense, answer: conjugate(v, tense)[p] };
+}
 
 /** Präsens nach der Regel: Stamm + Endung. */
 export const regular = inf => ENDINGS[inf.slice(-2)].map(e => inf.slice(0, -2) + e);

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { open } from "./helpers.js";
+import { FAKE, open } from "./helpers.js";
 import { BASIS } from "../../words.js";
 
 const WORDS = [["la casa", "das Haus", "Mi casa es grande.", "Mein Haus ist groß."], ["el perro", "der Hund"], ["la sandía", "die Wassermelone"]];
@@ -189,4 +189,135 @@ test("Footer zeigt Version und Zeitstempel der veröffentlichten Fassung", async
 test("Footer zeigt lokal die Entwicklungsversion", async ({ page }) => {
   await open(page, "#lernen");
   await expect(page.locator("#version")).toHaveText("Version dev");
+});
+
+/* ---------- Funktionen aus Version 1.1 ---------- */
+
+test("Test: anderes Wort mit gleicher deutscher Bedeutung zählt als richtig", async ({ page }) => {
+  await open(page, "#test", { words: [["la novia", "die Freundin (Partnerin)"], ["la amiga", "die Freundin"]] });
+  await page.getByRole("button", { name: "Test starten" }).click();
+  const de = await page.locator(".de.big").textContent();
+  await page.getByLabel("Auf Spanisch").fill(de.includes("Partnerin") ? "la amiga" : "la novia");
+  await page.getByRole("button", { name: "Prüfen" }).click();
+  await expect(page.locator(".verdict")).toContainText("Auch richtig");
+  await expect(page.locator(".verdict")).toContainText("Gesucht war");
+});
+
+test("Test nach Thema: nur Wörter des gewählten Themas", async ({ page }) => {
+  await open(page, "#test", { words: [["el perro", "der Hund", null, null, "Tiere"], ["el gato", "die Katze", null, null, "Tiere"], ["la casa", "das Haus", null, null, "Wohnen"]] });
+  await page.getByLabel("Thema").selectOption("Tiere");
+  await expect(page.locator(".card p.sub").first()).toContainText("2 Wörter");
+  await page.getByRole("button", { name: "Test starten" }).click();
+  for (let i = 0; i < 2; i++) {
+    await expect(page.locator(".de.big")).toHaveText(/der Hund|die Katze/);
+    await page.getByRole("button", { name: "Prüfen" }).click();
+    await page.getByRole("button", { name: /Weiter|Ergebnis ansehen/ }).click();
+  }
+  await expect(page.locator(".word")).toHaveText("0 von 2");
+});
+
+test("Startpaket: fehlende Wörter nachträglich übernehmen", async ({ page }) => {
+  await open(page, "#vokabeln", { words: BASIS.slice(0, -3).map(r => r.slice(0, 4)) });
+  await page.getByRole("button", { name: "3 neue Wörter aus dem Startpaket übernehmen" }).click();
+  await expect(page.locator("#toast")).toHaveText("3 Wörter übernommen");
+  await expect(page.locator("#list li")).toHaveCount(BASIS.length);
+  await expect(page.getByRole("button", { name: /aus dem Startpaket übernehmen/ })).toHaveCount(0);
+});
+
+test("Mehrere Vokabeln auf einmal: Fehler zeigen, Dubletten überspringen", async ({ page }) => {
+  await open(page, "#vokabeln", { words: [["el perro", "der Hund"]] });
+  await page.getByText("Mehrere auf einmal einfügen").click();
+  const box = page.getByLabel("Vokabeln, eine pro Zeile");
+  await box.fill("la manzana; der Apfel\nnur spanisch");
+  await page.getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await expect(page.locator("#bulk-err")).toContainText("Zeile 2");
+  expect(await page.evaluate(() => __db.words.length)).toBe(1);
+  await box.fill("la manzana; der Apfel; Como una manzana.; Ich esse einen Apfel.; Essen\nel perro; der Hund\nel queso\tder Käse");
+  await page.getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await expect(page.locator("#toast")).toHaveText("2 Vokabeln übernommen, 1 war schon da");
+  expect(await page.evaluate(() => __db.words.find(w => w.es === "la manzana").topic)).toBe("Essen");
+});
+
+test("Vokabel mit Thema anlegen; Liste zeigt und durchsucht das Thema", async ({ page }) => {
+  await open(page, "#vokabeln");
+  await page.getByLabel("Spanisch").fill("el queso");
+  await page.getByLabel("Deutsch").fill("der Käse");
+  await page.getByLabel("Thema (optional)").fill("Essen");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("button", { name: /el queso.*Essen/ })).toBeVisible();
+  await page.getByRole("searchbox").fill("essen");
+  await expect(page.locator("#list li")).toHaveCount(1);
+});
+
+test("Sicherung: Vokabeln als CSV herunterladen", async ({ page }) => {
+  await open(page, "#vokabeln", { words: [["la casa", "das Haus", "Mi casa; tu casa.", "Mein Haus."]] });
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Vokabeln als CSV" }).click()]);
+  expect(dl.suggestedFilename()).toMatch(/^vokabeln-\d{4}-\d{2}-\d{2}\.csv$/);
+  const text = await (await dl.createReadStream()).toArray().then(c => Buffer.concat(c).toString("utf8"));
+  expect(text.startsWith("\ufeffSpanisch;Deutsch;")).toBe(true);
+  expect(text).toContain('la casa;das Haus;"Mi casa; tu casa.";Mein Haus.');
+  await expect(page.getByRole("button", { name: "Testergebnisse als CSV" })).toBeDisabled();
+});
+
+test("Tagesziel und Serie: gestern gelernt, heute eine Karte bewertet", async ({ page }) => {
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  const yesterday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  await open(page, "#lernen", { words: WORDS, activity: [{ day: yesterday, cards: 25 }] });
+  await expect(page.locator(".goal")).toContainText("🔥 1 Tag in Folge");
+  await expect(page.locator(".goal")).toContainText("Tagesziel: 0 von 20");
+  await page.getByRole("button", { name: "Antwort zeigen" }).click();
+  await page.getByRole("button", { name: /^Gut/ }).click();
+  await expect(page.locator(".goal")).toContainText("🔥 2 Tage in Folge");
+  await expect(page.locator(".goal")).toContainText("Tagesziel: 1 von 20");
+  expect(await page.evaluate(() => __db.activity.at(-1).cards)).toBe(1);
+});
+
+test("Lernen: Aussprache üben mit Spracherkennung", async ({ page }) => {
+  await page.addInitScript(fakeSpeech, ["la casa"]);
+  await open(page, "#lernen", { words: WORDS });
+  await page.getByRole("button", { name: "Aussprache üben" }).click();
+  await expect(page.locator("#heard")).toContainText("Gut ausgesprochen");
+  await page.evaluate(() => { window.__heard = ["la cosa"]; });
+  await page.getByRole("button", { name: "Aussprache üben" }).click();
+  await expect(page.locator("#heard")).toContainText("Versuch es noch einmal");
+});
+
+test("Verben: Perfekt mit unregelmäßigem Partizip, Futur mit ir a", async ({ page }) => {
+  await open(page, "#verben");
+  await page.getByRole("button", { name: "Perfekt", exact: true }).click();
+  await page.getByRole("searchbox").fill("hacer");
+  await page.locator("details.verb summary").first().click();
+  await expect(page.locator("details.verb[open] mark").first()).toHaveText("he hecho");
+  await page.getByRole("button", { name: "Futur (ir a)" }).click();
+  await page.getByRole("searchbox").fill("comer");
+  await page.locator("details.verb summary").first().click();
+  await expect(page.locator("details.verb[open] td").first()).toHaveText("voy a comer");
+});
+
+test("Verbtest: 10 Fragen, Ergebnis, zurück", async ({ page }) => {
+  await open(page, "#verben");
+  await page.getByRole("button", { name: /Verbtest starten/ }).click();
+  for (let i = 0; i < 10; i++) {
+    await page.getByRole("button", { name: "Prüfen" }).click(); // leer = falsch
+    await expect(page.locator(".verdict")).toContainText("Leider falsch");
+    await page.getByRole("button", { name: /Weiter|Ergebnis ansehen/ }).click();
+  }
+  await expect(page.locator(".word")).toHaveText("0 von 10");
+  await page.getByRole("button", { name: "Zurück zu den Verben" }).click();
+  await expect(page.locator("details.verb")).toHaveCount(50);
+});
+
+test("Offline: App startet ohne Netz aus dem Speicher des Service Workers", async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: "allow", baseURL: "http://127.0.0.1:8813" });
+  const page = await ctx.newPage();
+  await ctx.route("**/db.js", r => r.fulfill({ contentType: "text/javascript", body: FAKE }));
+  await page.addInitScript(() => { window.__fake = { email: "lerner@example.com", words: [["la casa", "das Haus"]] }; });
+  await page.goto("/#lernen");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(async () => (await caches.open("espanol").then(c => c.keys())).length)).toBeGreaterThan(5);
+  await ctx.setOffline(true);
+  await page.reload();
+  await expect(page.locator(".word")).toHaveText("la casa");
+  await expect(page.locator("#net")).toBeVisible();
+  await ctx.close();
 });

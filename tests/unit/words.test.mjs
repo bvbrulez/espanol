@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { BASIS } from "../../words.js";
 import { checkAnswer } from "../../srs.js";
 
-test("Startpaket: vier ausgefüllte Felder, keine Doppelten, ohne Leerzeichen am Rand", () => {
+test("Startpaket: fünf ausgefüllte Felder (mit Thema), keine Doppelten, ohne Leerzeichen am Rand", () => {
   assert.ok(BASIS.length > 0);
   for (const row of BASIS) {
-    assert.equal(row.length, 4, row[0]);
+    assert.equal(row.length, 5, row[0]);
     for (const f of row) assert.ok(typeof f === "string" && f && f === f.trim(), `${row[0]}: Feld leer oder mit Leerzeichen`);
   }
   assert.equal(new Set(BASIS.map(r => r[0])).size, BASIS.length);

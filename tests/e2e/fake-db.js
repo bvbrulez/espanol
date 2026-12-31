@@ -5,9 +5,10 @@ const cfg = globalThis.__fake || {};
 const listeners = [];
 const session = () => { const email = sessionStorage.getItem("fakeSession") ?? cfg.email; return email ? { user: { email } } : null; };
 let id = 1;
-const words = (cfg.words || []).map(([es, de, ex = null, exde = null]) => ({ id: id++, es, de, ex, exde, source: "eigene", interval: 0, ease: 2.5, due: null, learned_on: null, created_at: new Date().toISOString() }));
+const words = (cfg.words || []).map(([es, de, ex = null, exde = null, topic = null]) => ({ id: id++, es, de, ex, exde, topic, source: "eigene", interval: 0, ease: 2.5, due: null, learned_on: null, created_at: new Date().toISOString() }));
 const tests = cfg.tests || [];
-globalThis.__db = { words, tests }; // für Prüfungen im Test
+const activity = cfg.activity || [];
+globalThis.__db = { words, tests, activity }; // für Prüfungen im Test
 
 export const sb = {
   auth: {
@@ -25,4 +26,11 @@ export const loadTests = async () => [...tests];
 export const addWords = async rows => { const out = rows.map(r => ({ id: id++, interval: 0, ease: 2.5, due: null, learned_on: null, created_at: new Date().toISOString(), source: "eigene", ...r })); words.push(...out); return out; };
 export const updateWord = async (wid, row) => Object.assign(words.find(w => w.id === wid), row);
 export const deleteWord = async wid => { words.splice(words.findIndex(w => w.id === wid), 1); };
+export const loadActivity = async () => [...activity];
+export const saveActivity = async (day, cards) => { const a = activity.find(x => x.day === day); if (a) a.cards = cards; else activity.push({ day, cards }); };
+export const status = { offline: false };
+export class OfflineError extends Error {}
+export const sync = async () => 0;
+export const remember = () => {};
+export const hasCache = () => false;
 export const addTest = async answers => { const t = { at: new Date().toISOString(), answers }; tests.push(t); return t; };

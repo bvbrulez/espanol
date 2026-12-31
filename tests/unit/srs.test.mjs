@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkAnswer, day, next, pickHeard, pickTest, wordStats } from "../../srs.js";
+import { checkAnswer, checkTest, day, next, parseBulk, pickHeard, pickTest, sameMeaning, streak, toCsv, wordStats } from "../../srs.js";
 
 test("Abstände: Gut 1 → 3 → 8 Tage, Nochmal heute, Faktor nie unter 1,3", () => {
   assert.equal(next(undefined, 2).interval, 1);
@@ -92,4 +92,44 @@ test("Gesprochene Antwort: richtige Variante gewinnt, sonst die wahrscheinlichst
   assert.equal(pickHeard(["el gato", "el pato"], "el perro"), "el gato");
   assert.equal(pickHeard(["", "  "], "el perro"), "");
   assert.equal(pickHeard([], "el perro"), "");
+});
+
+test("Gleiche Bedeutung: Klammern und Groß/klein egal, eine gemeinsame Bedeutung reicht", () => {
+  assert.ok(sameMeaning("die Freundin", "die Freundin (Partnerin)"));
+  assert.ok(sameMeaning("also, nun (am Satzanfang)", "also, nun, tja"));
+  assert.ok(sameMeaning("allein; nur", "nur"));
+  assert.ok(!sameMeaning("der Hund", "die Katze"));
+  assert.ok(!sameMeaning("", ""));
+});
+
+test("Vokabeltest: anderes Wort mit gleicher Bedeutung zählt mit Hinweis", () => {
+  const novia = { es: "la novia", de: "die Freundin (Partnerin)" }, amiga = { es: "la amiga", de: "die Freundin" }, perro = { es: "el perro", de: "der Hund" };
+  const words = [novia, amiga, perro];
+  assert.deepEqual(checkTest("novia", novia, words), { ok: true, accent: false, other: null });
+  assert.deepEqual(checkTest("la amiga", novia, words), { ok: true, accent: false, other: "la amiga" });
+  assert.deepEqual(checkTest("el perro", novia, words), { ok: false, accent: false, other: null });
+  assert.equal(pickHeard(["la amiga"], a => checkTest(a, novia, words).ok), "la amiga");
+});
+
+test("Sammeleingabe: Semikolon oder Tab, leere Zeilen egal, fehlende Pflichtfelder gemeldet", () => {
+  const { rows, errors } = parseBulk("la manzana; der Apfel\n\nel queso\tder Käse\tMe gusta el queso.\tIch mag Käse.\tEssen\nnur spanisch\n ; der Leere");
+  assert.deepEqual(rows, [
+    { es: "la manzana", de: "der Apfel", ex: null, exde: null, topic: null },
+    { es: "el queso", de: "der Käse", ex: "Me gusta el queso.", exde: "Ich mag Käse.", topic: "Essen" },
+  ]);
+  assert.deepEqual(errors, [4, 5]);
+  assert.deepEqual(parseBulk(""), { rows: [], errors: [] });
+});
+
+test("Tagesserie: zählt rückwärts, heute ohne Aktivität bricht die Serie nicht", () => {
+  const d = new Set(["2026-12-29", "2026-12-30", "2026-12-31"]);
+  assert.equal(streak(d, "2026-12-31"), 3);
+  assert.equal(streak(d, "2027-01-01"), 3);  // heute noch nichts gelernt
+  assert.equal(streak(d, "2027-01-02"), 0);  // gestern ausgelassen
+  assert.equal(streak(new Set(["2027-03-01", "2027-02-28"]), "2027-03-01"), 2); // Monatswechsel
+});
+
+test("CSV: Semikolon, Anführungszeichen und Zeilenumbrüche maskiert", () => {
+  assert.equal(toCsv([["es", "de"], ["la casa", "das Haus"]]), "es;de\r\nla casa;das Haus\r\n");
+  assert.equal(toCsv([['sag "hola"', "a;b", null, 3]]), '"sag ""hola""";"a;b";;3\r\n');
 });

@@ -153,6 +153,19 @@ mark{background:color-mix(in srgb,var(--sun) 28%,transparent);color:inherit;bord
 .mic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .mic[aria-pressed=true]{color:#fff;background:#d62f1f;animation:listen 1.2s ease-in-out infinite}
 @keyframes listen{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--red) 25%,transparent)}}
+select{width:100%;min-height:50px;border:0;border-radius:14px;background:var(--fill);padding:10px 14px;font:inherit;font-size:1.0625rem;color:var(--ink);margin-top:6px}
+select:focus{outline:0;box-shadow:0 0 0 2px var(--blue)}
+textarea{width:100%;border:0;border-radius:14px;background:var(--fill);padding:12px 14px;font:inherit;font-size:1rem;color:var(--ink);resize:vertical;margin:8px 0}
+textarea:focus{outline:0;background:var(--card);box-shadow:0 0 0 2px var(--blue)}
+.btn-row{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center}
+.card .btn-row>button:not(.quiet){margin-top:4px}
+.goal{display:grid;gap:10px;padding:16px 20px}
+.goal>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.goal .sub{margin:0;font-size:.875rem}
+.bulk summary{cursor:pointer;font-weight:600;min-height:28px;list-style-position:inside}
+.bulk[open] summary{margin-bottom:8px}
+#net{vertical-align:1px}
+.sub b[lang]{white-space:nowrap}
 #toast{position:fixed;z-index:20;left:50%;bottom:calc(var(--tabbar) + 16px);transform:translateX(-50%);max-width:calc(100% - 32px);padding:12px 20px;border-radius:99px;
   font-weight:600;font-size:.9375rem;color:var(--ink);background:var(--bar);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
   box-shadow:0 8px 30px rgb(0 0 0/.18),0 0 0 .5px var(--line)}
@@ -184,7 +197,7 @@ hr~*,.verdict,.verb[open]>:not(summary){animation:rise .35s var(--ease) both}
 </head>
 <body>
 <header><h1>Espa<span>ñ</span>ol</h1>
-  <div class="meta"><span class="sub" id="stats"></span><span class="sub" id="user"></span></div>
+  <div class="meta"><span class="sub" id="stats"></span><span class="sub"><span class="tag" id="net" hidden>offline</span> <span id="user"></span></span></div>
   <label class="theme">🌙<button type="button" role="switch" id="theme" aria-checked="false" aria-label="Dunkelmodus"></button></label>
   <button type="button" id="logout" hidden>Abmelden</button></header>
 <nav aria-label="Bereiche"><a href="#lernen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h11a2 2 0 0 1 2 2v11"/><rect x="4" y="7" width="13" height="13" rx="2"/></svg><span>Lernen</span></a><a href="#test"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg><span>Test</span></a><a href="#vokabeln"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h10.5M9 8.5h5"/></svg><span>Vokabeln</span></a><a href="#verben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 18 4.5-12L13 18M5.8 14h5.4"/><path d="M15.5 11.5c.6-1 1.6-1.5 2.7-1.5 1.6 0 2.8 1 2.8 2.7V18m0-3.2c-.7-.4-1.6-.6-2.5-.6-1.5 0-2.8.7-2.8 2.1 0 1.2 1 1.9 2.1 1.9 1.4 0 2.6-.8 3.2-2"/></svg><span>Verben</span></a></nav>
