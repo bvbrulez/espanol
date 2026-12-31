@@ -187,7 +187,8 @@ dialog code{font-size:.875rem;word-break:break-all;background:var(--fill);paddin
 dialog.sheet{width:min(560px,100%);max-width:100%;max-height:92dvh;overflow:auto;overscroll-behavior:contain;padding:8px 20px calc(20px + env(safe-area-inset-bottom))}
 dialog.sheet .grab{display:grid;place-items:center;height:22px;margin:0 -20px 4px;cursor:grab;touch-action:none}
 dialog.sheet .grab i{width:38px;height:5px;border-radius:3px;background:var(--line)}
-dialog.sheet.dragging{animation:none;user-select:none}
+dialog.sheet.settled{animation:none}
+dialog.sheet.dragging{user-select:none}
 @media (max-width:759px){
   dialog.sheet{margin:auto 0 0;width:100%;border-radius:22px 22px 0 0}
   dialog.sheet[open]{animation:sheet-in .4s var(--ease)}
@@ -309,13 +310,37 @@ svg.ic.okc{color:var(--ok);margin:0}
 .topicbars li{grid-template-columns:minmax(0,11em) 1fr 3.5em}
 .topicbars li>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .topicbars .track i{background:var(--ok)}
+
+/* Nachschlagen: Umschalter Verben | Zahlen | Zeiten */
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:3px;margin:0 0 16px;border-radius:12px;background:var(--fill)}
+.seg a{display:grid;place-items:center;min-height:36px;border-radius:9px;color:var(--ink);text-decoration:none;font-weight:600;font-size:.9375rem;transition:background-color .2s}
+.seg a[aria-current=page]{background:light-dark(var(--card),#636366);box-shadow:0 1px 3px rgb(0 0 0/.12)}
+@media (min-width:760px){.seg{max-width:420px;margin-inline:auto}}
+main:has(.verb)>.seg{grid-column:1/-1;width:100%;justify-self:center}
+/* Zahlen */
+.numgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.num{display:grid;gap:2px;justify-items:start;text-align:left;padding:8px 10px;min-height:0;border-radius:12px;background:var(--fill);font-weight:500}
+.num b{font-size:1.125rem;font-variant-numeric:tabular-nums}
+.num span{font-size:.8125rem;color:var(--sub);line-height:1.25}
+.num.special{background:color-mix(in srgb,var(--sun) 22%,var(--fill))}
+.legend-num{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:.8125rem}
+.legend-num i.num{display:inline-block;width:16px;height:16px;padding:0;border-radius:4px}
+.rules{margin:0}
+.rules dt{font-weight:700;margin-top:14px}
+.rules dd{margin:4px 0 0;color:var(--ink);line-height:1.5}
+.hints{margin:12px 0 0;padding-left:1.2em;line-height:1.5}
+.hints li{margin:6px 0}
+/* Vorlesen in Tabellen */
+.say{background:none;border:0;min-height:0;padding:0;font:inherit;font-weight:600;color:var(--ink);text-align:left;text-decoration:underline dotted color-mix(in srgb,var(--sub) 60%,transparent);text-underline-offset:4px}
+.today{font-size:1.125rem;margin:12px 0}
+.conj td.sub{font-size:.8125rem}
 </style>
 </head>
 <body>
 <header><h1>Espa<span>ñ</span>ol</h1>
   <button type="button" class="round" id="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <div class="meta"><span class="sub" id="stats"></span><span class="tag" id="net" hidden>offline</span></div></header>
-<nav aria-label="Bereiche"><a href="#lernen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h11a2 2 0 0 1 2 2v11"/><rect x="4" y="7" width="13" height="13" rx="2"/></svg><span>Lernen</span></a><a href="#test"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg><span>Test</span></a><a href="#vokabeln"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h10.5M9 8.5h5"/></svg><span>Vokabeln</span></a><a href="#verben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 18 4.5-12L13 18M5.8 14h5.4"/><path d="M15.5 11.5c.6-1 1.6-1.5 2.7-1.5 1.6 0 2.8 1 2.8 2.7V18m0-3.2c-.7-.4-1.6-.6-2.5-.6-1.5 0-2.8.7-2.8 2.1 0 1.2 1 1.9 2.1 1.9 1.4 0 2.6-.8 3.2-2"/></svg><span>Verben</span></a><a href="#statistik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><rect x="5" y="11" width="3.5" height="6" rx="1"/><rect x="10.25" y="6" width="3.5" height="11" rx="1"/><rect x="15.5" y="9" width="3.5" height="8" rx="1"/></svg><span>Statistik</span></a></nav>
+<nav aria-label="Bereiche"><a href="#lernen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h11a2 2 0 0 1 2 2v11"/><rect x="4" y="7" width="13" height="13" rx="2"/></svg><span>Lernen</span></a><a href="#test"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg><span>Test</span></a><a href="#vokabeln"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h10.5M9 8.5h5"/></svg><span>Vokabeln</span></a><a href="#verben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7.5h8M8 11h5"/></svg><span>Nachschlagen</span></a><a href="#statistik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><rect x="5" y="11" width="3.5" height="6" rx="1"/><rect x="10.25" y="6" width="3.5" height="11" rx="1"/><rect x="15.5" y="9" width="3.5" height="8" rx="1"/></svg><span>Statistik</span></a></nav>
 <main><p class="sub">Lädt …</p></main>
 <footer><button type="button" id="install"><img src="icons/icon.svg" alt="">Aufs Handy speichern</button><p class="sub" id="version"></p></footer>
 <dialog id="sheet" class="sheet"></dialog>

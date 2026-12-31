@@ -23,8 +23,11 @@ Live: https://bvbrulez.github.io/espanol/
   - **Automatisch weiter:** Ist die Antwort richtig (ohne Akzent-Hinweis), geht es nach gut einer Sekunde zur nächsten Frage. Bei falschen Antworten oder Hinweisen bleibt die Frage stehen. Abschaltbar in den Einstellungen.
   - **Vibration:** kurz bei richtig, doppelt bei falsch (Test und Verbtest). Nur auf Android; Safari auf dem iPhone erlaubt Webseiten keine Vibration. Abschaltbar.
   - **Sprechen:** Mikrofon-Knopf neben dem Eingabefeld antippen und das Wort auf Spanisch sagen; das Gehörte erscheint im Feld und wird sofort geprüft. Die Spracherkennung des Browsers (Web Speech API, `es-ES`) liefert bis zu 5 Varianten; ist eine davon richtig, zählt die Antwort (`pickHeard` in `srs.js`). Geht in Chrome, Edge und Safari (iPhone ab iOS 14.5) und braucht beim ersten Mal die Erlaubnis fürs Mikrofon. Chrome schickt die Aufnahme dafür an Google, Safari an Apple. In Browsern ohne Spracherkennung (z. B. Firefox) fehlt der Knopf, Eintippen geht immer.
-- **Verben:** 50 häufige Verben mit allen sechs Personen (yo … ellos) in drei Zeiten: **Präsens**, **Perfekt** (*haber* + Partizip, unregelmäßige Partizipien wie *hecho*, *dicho*, *visto* markiert) und **Futur mit ir a** (*voy a hablar*). Im Präsens Beispielsatz und Hinweis, was unregelmäßig ist. Filter *Alle / Unregelmäßig / Regelmäßig* und Suche.
-  - **Verbtest:** 10 Fragen in der gewählten Zeit („tener · nosotros → tenemos“), Antwort eintippen, am Ende das Ergebnis. Wird nicht gespeichert.
+- **Nachschlagen:** ein Tab mit Umschalter *Verben | Zahlen | Zeiten* (Adressen `#verben`, `#zahlen`, `#zeiten`). Jeder Bereich hat einen kleinen Test mit 10 Fragen: eintippen (mit Sonderzeichen-Leiste), sofortige Prüfung, am Ende der Ergebnis-Ring. Diese Tests werden nicht gespeichert; wer den Bereich wechselt, beendet den laufenden Test.
+  - **Verben:** 50 häufige Verben mit allen sechs Personen (yo … ellos) in drei Zeiten: **Präsens**, **Perfekt** (*haber* + Partizip, unregelmäßige Partizipien wie *hecho*, *dicho*, *visto* markiert) und **Futur mit ir a** (*voy a hablar*). Im Präsens Beispielsatz und Hinweis, was unregelmäßig ist. Filter *Alle / Unregelmäßig / Regelmäßig* und Suche.
+    - **Verbtest:** 10 Fragen in der gewählten Zeit („tener · nosotros → tenemos“), Antwort eintippen, am Ende das Ergebnis. Wird nicht gespeichert.
+  - **Zahlen:** 0–100 als Raster mit Zahl und Wort, Antippen liest vor. Farbig markiert sind Zahlen mit eigener Regel (0–15 eigene Wörter, 16–19 und 21–29 ein Wort, 100 = cien). Darunter die Regeln mit Ausnahmen: dieciséis/veintidós/veintitrés/veintiséis mit Akzent, ab 31 „y“, uno → un/una vor Nomen (veintiún años), cien/ciento, 200–900 mit Geschlecht und quinientos/setecientos/novecientos, mil ohne „un“, Jahre, Komma und Punkt, Ordnungszahlen 1.–10. (primer/tercer). **Zahlentest:** zufällige Zahl 0–100 als Wort schreiben.
+  - **Zeiten:** Wochentage, Monate, Jahreszeiten, Tageszeiten (mit hoy, mañana, ayer …), Uhrzeit (Beispiele und die aktuelle Uhrzeit auf Spanisch) und Datum (heute als Satz), jeweils mit Hinweisen und Ausnahmen: klein geschrieben, el lunes / los lunes, nur sábados/domingos mit Plural-s, setiembre, Südhalbkugel, mañana = morgen und Morgen, es la una statt son las, y bis halb und menos danach, „halb drei“ = las dos y media, el uno / el primero. **Zeitentest:** gemischt Wochentag, Monat, Jahreszeit, Tageszeit, Uhrzeit („14:30 Uhr → son las dos y media“, mit oder ohne „son las“) und Datum („1. Januar → el uno / el primero de enero“).
 - **Statistik (eigener Tab):** Kacheln für Tage in Folge, gelernte Wörter, sichere Wörter (Abstand ≥ 3 Wochen) und den Testschnitt. Darunter:
   - **Lernkalender:** letzte 18 Wochen, je Tag ein Kästchen, je dunkler, desto mehr Karten im Verhältnis zum Tagesziel. Antippen oder Überfahren zeigt Datum, Karten und ob ein Test war.
   - **Gelernte Wörter:** Kurve, wie viele Wörter du mindestens einmal gelernt hast (nach `learned_on`). Antippen setzt ein Fadenkreuz und zeigt den Stand an dem Tag; „Als Tabelle“ zeigt die Werte wochenweise.
@@ -34,7 +37,7 @@ Live: https://bvbrulez.github.io/espanol/
 - **Symbole:** Anhören, Mikrofon, Flamme, Haken und Mond sind eigene SVG-Symbole statt Emoji und sehen auf jedem Gerät gleich aus. Nur die Themen nutzen Emoji.
 - **Menü und Einstellungen (⚙︎):** oben das angemeldete Konto mit *Abmelden* und der Schalter für den Dunkelmodus, darunter Tagesziel, neue Wörter pro Tag, Lernrichtung (Spanisch → Deutsch oder umgekehrt), Stimme (Spanien oder Lateinamerika, gilt auch für die Spracherkennung), Sprechtempo, automatisch weiter im Test, Vibration. Gespeichert im Browser (`localStorage`, Schlüssel `settings`, geprüft in `settings.js`), gelten also nur auf diesem Gerät.
 - **Dunkelmodus:** Schalter im Menü ⚙︎. Ohne Wahl folgt die App der Systemeinstellung; die Wahl wird im Browser gespeichert (`localStorage`, Schlüssel `theme`) und gilt nur auf diesem Gerät.
-- **Design:** Apple-Stil, responsiv. Fünf Bereiche: Lernen, Test, Vokabeln, Verben, Statistik. Handy: Tab-Leiste unten. Ab 760 px Breite: Segment-Navigation oben, Vokabeln als Formular und Liste nebeneinander, Verben im Raster. Berücksichtigt *Bewegung reduzieren*, *Transparenz reduzieren* und *Mehr Kontrast*.
+- **Design:** Apple-Stil, responsiv. Fünf Tabs: Lernen, Test, Vokabeln, Nachschlagen (Verben, Zahlen, Zeiten), Statistik. Handy: Tab-Leiste unten. Ab 760 px Breite: Segment-Navigation oben, Vokabeln als Formular und Liste nebeneinander, Verben im Raster. Berücksichtigt *Bewegung reduzieren*, *Transparenz reduzieren* und *Mehr Kontrast*.
 - **Version:** Der Footer zeigt Version und Zeitpunkt der veröffentlichten Fassung, z. B. „Version 1.1.0 · 31.12.2026, 18:00“ (lokal: „Version dev“).
 - **Aufs Handy speichern:** Link im Footer. Android/Chrome öffnet den Installationsdialog, iPhone und Computer zeigen eine Anleitung. Als installierte App ist der Link ausgeblendet, die Version bleibt sichtbar. Symbole in `icons/` (SVG fürs Favicon, PNGs für Home-Bildschirm und Manifest).
 
@@ -42,7 +45,7 @@ Live: https://bvbrulez.github.io/espanol/
 
 ```
 index.html   Gerüst, Styles, Hell/Dunkel-Umschaltung (läuft vor dem ersten Zeichnen)
-app.js       Oberfläche (Anmelden, Lernen, Test, Vokabeln, Verben, Installieren)
+app.js       Oberfläche (Anmelden, Lernen, Test, Vokabeln, Nachschlagen, Statistik, Einstellungen, Installieren)
 srs.js       Lernlogik ohne DOM: Abstände, Antwortprüfung, gleiche Bedeutung, gesprochene Antwort, Testauswahl, Sammeleingabe, Tagesserie, CSV (getestet)
 db.js        Supabase-Zugriff (Bibliothek vom CDN, kein Build-Schritt), Zwischenspeicher fürs Offline-Lernen
 settings.js  Einstellungen pro Gerät: Standardwerte, Grenzen, laden/speichern (getestet)
@@ -50,12 +53,15 @@ outbox.js    Warteschlange für Änderungen ohne Netz (getestet)
 sw.js        Service Worker: App-Dateien offline verfügbar
 words.js     Startpaket (eigene Wortliste mit Themen)
 verbs.js     Verben in Präsens, Perfekt und Futur (ir a), Verbtest-Fragen (getestet)
+numbers.js   Zahlen 0–100 als Wort, Markierungen, Ordnungszahlen, Hinweise, Zahlentest-Fragen (getestet)
+times.js     Wochentage, Monate, Jahreszeiten, Tageszeiten, Uhrzeit und Datum als Text, Hinweise, Zeitentest-Fragen (getestet)
 config.js    Supabase-Adresse und öffentlicher Schlüssel
 version.js   Version und Zeitstempel; lokal "dev", beim Veröffentlichen von der Action überschrieben
 manifest.webmanifest, icons/   App-Name und Symbole für den Home-Bildschirm
 supabase/migrations/   Datenbank: Tabellen words (mit Thema), tests und activity, Zugriffsregeln
-tests/unit/  node --test: Lernlogik, Verben, Startpaket, Warteschlange, Einstellungen, Versionsnummer
-tests/e2e/   Playwright: alle Abläufe im Browser, Handy und Desktop, dazu Offline-Start mit Service Worker; fake-db.js ersetzt Supabase
+tests/unit/  node --test: Lernlogik, Verben, Zahlen, Zeiten, Startpaket, Warteschlange, Einstellungen, Versionsnummer
+tests/e2e/   Playwright: alle Abläufe im Browser, Handy und Desktop, dazu Offline-Start mit Service Worker und Fehlerfälle; fake-db.js ersetzt Supabase
+tests/coverage.mjs, tests/coverage.config.mjs   Testabdeckung messen (npm run coverage)
 ```
 
 ## Einrichtung
@@ -73,10 +79,21 @@ npm install                          # einmalig: Playwright
 npx playwright install chromium      # einmalig: Browser für die Tests
 npm test                             # Unit-Tests (schnell, ohne Browser)
 npm run test:e2e                     # Browser-Tests; startet selbst einen Server auf Port 8813
+npm run coverage                     # beide Testarten mit Abdeckungsmessung, Bericht in coverage/index.html
 python3 -m http.server 8000          # lokal ansehen: http://localhost:8000 (echte Supabase-Daten)
 ```
 
-Die Browser-Tests laufen ohne Supabase: `tests/e2e/fake-db.js` ersetzt `db.js` und hält alles im Speicher. Anmelden klappt dort mit jeder E-Mail und dem Passwort `richtig`. Die Spracherkennung wird in den Tests ebenfalls nachgebildet.
+Die Browser-Tests laufen ohne Supabase: `tests/e2e/fake-db.js` ersetzt `db.js` und hält alles im Speicher. Anmelden klappt dort mit jeder E-Mail und dem Passwort `richtig`. Die Spracherkennung wird in den Tests ebenfalls nachgebildet. Fehler lassen sich gezielt auslösen: `window.__fail = "error"` (oder `"offline"`) lässt den nächsten Schreibzugriff scheitern, `__fake.failLoad` das Laden.
+
+### Testabdeckung
+
+`npm run coverage` führt Unit- und Browser-Tests aus und misst dabei, welcher Code lief (V8-Abdeckung aus Node und Chromium, zusammengeführt mit `monocart-coverage-reports`). Ausgabe:
+
+- im Terminal eine Tabelle je Datei: **Bytes, Anweisungen (Statements), Zweige (Branches), Funktionen, Zeilen** in Prozent und die nicht getroffenen Zeilen,
+- `coverage/index.html`: Bericht zum Durchklicken, nicht getroffener Code ist rot markiert (öffnen mit `open coverage/index.html`),
+- `coverage/lcov.info` für Editoren (z. B. die VS-Code-Erweiterung *Coverage Gutters*) und `coverage/coverage-summary.json`.
+
+Nicht gemessen: `db.js` (in den Browser-Tests steht dort die Attrappe; die echte Datei spricht mit Supabase), `sw.js` (Service Worker, eigener Prozess), `version.js` (erzeugt). Code, der vor einem Neuladen der Seite lief (Anmelden, Abmelden), zählt Chromium nach dem Neuladen nicht mehr mit; er ist trotzdem getestet. Stand 1.4.0: Zeilen ≈ 93 %, Funktionen ≈ 91 %, Zweige ≈ 87 %; alle Dateien außer `app.js` 100 %.
 
 Die GitHub Action führt vor jeder Veröffentlichung beide Testarten aus. Schlägt ein Test fehl, bleibt die alte Seite online.
 

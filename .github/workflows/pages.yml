@@ -32,7 +32,7 @@ jobs:
       - name: Browser-Tests (Playwright, Supabase durch Attrappe ersetzt)
         run: npx playwright install --with-deps chromium && npm run test:e2e
       - name: Nur die Dateien der App veröffentlichen
-        run: mkdir _site && cp index.html app.js db.js outbox.js settings.js sw.js srs.js words.js verbs.js config.js manifest.webmanifest version.js _site/ && cp -r icons _site/
+        run: mkdir _site && cp index.html app.js db.js outbox.js settings.js sw.js srs.js numbers.js times.js words.js verbs.js config.js manifest.webmanifest version.js _site/ && cp -r icons _site/
       - name: Version und Zeitstempel eintragen
         run: |
           printf 'export const VERSION = "%s";\nexport const BUILT = "%s";\n' "$(node -p 'require("./package.json").version')" "$(git log -1 --format=%cI)" > _site/version.js

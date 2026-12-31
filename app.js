@@ -3,13 +3,15 @@ import { addTest, addWords, deleteWord, hasCache, loadActivity, loadTests, loadW
 import { checkAnswer, checkTest, day, next, parseBulk, pickHeard, pickTest, streak, toCsv, wordStats } from "./srs.js";
 import { conjugate, participleIrregular, PERSONS, PERSONS_DE, regular, TENSES, verbQuestion, VERBS } from "./verbs.js";
 import { BASIS } from "./words.js";
+import { NUMBER_HINTS, numberNote, numberQuestion, numberWord, ORDINALS } from "./numbers.js";
+import { clockText, dateText, DAYS, DAYTIMES, MONTHS, RELATIVE, SEASONS, TIME_HINTS, timeQuestion } from "./times.js";
 import { BUILT, VERSION } from "./version.js";
 import { loadSettings, saveSettings, VOICES } from "./settings.js";
 
 let SET = loadSettings(localStorage);
 const $ = sel => document.querySelector(sel);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const S = { words: [], tests: [], activity: [], learn: null, test: null, topic: "", filter: "", bulkOpen: false, verbQ: "", verbKind: "alle", tense: "praesens", vtest: null };
+const S = { words: [], tests: [], activity: [], learn: null, test: null, topic: "", filter: "", bulkOpen: false, verbQ: "", verbKind: "alle", tense: "praesens", quiz: null };
 
 /* ---------- Symbole (statt Emoji: sehen auf jedem Gerät gleich aus) ---------- */
 const ICONS = {
@@ -77,10 +79,11 @@ $("#install").addEventListener("click", async () => {
 });
 
 /* ---------- Navigation ---------- */
-const VIEWS = { lernen: viewLearn, test: viewTest, vokabeln: viewWords, verben: viewVerbs, statistik: viewStats };
+const VIEWS = { lernen: viewLearn, test: viewTest, vokabeln: viewWords, verben: viewVerbs, zahlen: viewNumbers, zeiten: viewTimes, statistik: viewStats };
+const LOOKUP = ["verben", "zahlen", "zeiten"]; // ein Tab „Nachschlagen“ mit Umschalter
 const view = () => VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "lernen";
 function render() {
-  for (const a of document.querySelectorAll("nav a")) a.setAttribute("aria-current", a.hash === "#" + view() ? "page" : "false");
+  for (const a of document.querySelectorAll("nav a")) a.setAttribute("aria-current", a.hash === "#" + (LOOKUP.includes(view()) ? "verben" : view()) ? "page" : "false");
   VIEWS[view()]();
 }
 addEventListener("hashchange", () => {
@@ -245,12 +248,14 @@ async function undoGrade(w, prev, t, wasDone) {
 function openSheet(html, bind) {
   const d = $("#sheet");
   d.innerHTML = `<div class="grab" aria-hidden="true"><i></i></div>${html}`;
-  d.onclose = () => { d.innerHTML = ""; d.style.transform = ""; };
+  d.onclose = () => { d.innerHTML = ""; d.style.transform = ""; d.classList.remove("settled"); };
+  // Einblenden nur einmal; danach bewegt nur noch der Finger das Blatt (sonst startet die CSS-Animation neu)
+  d.addEventListener("animationend", () => d.classList.add("settled"), { once: true });
   d.setAttribute("aria-label", d.querySelector("h2")?.textContent || "");
   d.showModal();
   const g = d.querySelector(".grab");
   let y0 = null, dy = 0, hist = [];
-  g.addEventListener("pointerdown", e => { y0 = e.clientY; dy = 0; hist = [[e.timeStamp, e.clientY]]; g.setPointerCapture(e.pointerId); d.classList.add("dragging"); });
+  g.addEventListener("pointerdown", e => { for (const a of d.getAnimations()) a.finish(); d.classList.add("settled"); y0 = e.clientY; dy = 0; hist = [[e.timeStamp, e.clientY]]; g.setPointerCapture(e.pointerId); d.classList.add("dragging"); });
   g.addEventListener("pointermove", e => {
     if (y0 === null) return;
     const raw = e.clientY - y0;
@@ -364,10 +369,11 @@ function viewTest() {
       return;
     }
     clearTimeout(autoT);
+    const checked = T.checked;
     T.checked = null;
     if (++T.i < T.list.length) return render();
     try { S.tests.push(await addTest(T.answers)); T.done = true; render(); }
-    catch (x) { T.i--; fail(x); } // Antworten bleiben; „Ergebnis ansehen“ versucht es erneut
+    catch (x) { T.i--; T.checked = checked; fail(x); } // Antworten bleiben; „Ergebnis ansehen“ versucht es erneut, ohne die letzte Antwort doppelt zu zählen
   });
   $("#mic")?.addEventListener("click", e => listen(e.currentTarget, alts => { inp.value = pickHeard(alts, a => checkTest(a, w, S.words).ok); $("#answer").requestSubmit(); }));
   $("#quit").addEventListener("click", () => { clearTimeout(autoT); rec?.abort(); S.test = null; render(); });
@@ -563,12 +569,12 @@ function viewWords() {
 /* ---------- Verben ---------- */
 // Abweichung von der Regel in der gewählten Zeit (Futur mit "ir a" ist immer regelmäßig)
 const irregularIn = (v, tense) => tense === "praesens" ? v.irregular : tense === "perfekt" && participleIrregular(v.inf);
-const VTEST_SIZE = 10;
 
 function viewVerbs() {
   const main = $("main"), q = S.verbQ.toLowerCase(), T = S.tense;
   $("#stats").textContent = `${VERBS.length} Verben`;
-  if (S.vtest) return verbTest(main);
+  main.innerHTML = "";
+  if (lookup(main, "verben")) return;
   const list = VERBS.filter(v => (S.verbKind === "alle" || (S.verbKind === "unregelmäßig") === irregularIn(v, T)) && (!q || v.inf.includes(q) || v.de.toLowerCase().includes(q)));
   const model = ["hablar", "comer", "vivir"].map(inf => regular(inf).map(f => [inf.slice(0, -2), f.slice(inf.length - 2)]));
   const chip = (attr, k, label, on) => `<button type="button" class="chip" ${attr}="${k}" aria-pressed="${on}">${label}</button>`;
@@ -581,9 +587,9 @@ function viewVerbs() {
     futur: `<p class="sub">Nahe Zukunft (<i>ich werde sprechen</i>): Form von <b lang="es">ir</b> + <b lang="es">a</b> + Infinitiv. Gilt für alle Verben gleich.</p>
       <table class="conj"><tbody>${PERSONS.map((p, i) => `<tr><th>${p.split(" / ")[0]}</th><td lang="es"><b>${["voy", "vas", "va", "vamos", "vais", "van"][i]} a</b> hablar</td></tr>`).join("")}</tbody></table>`,
   }[T];
-  main.innerHTML = `<div class="filters">${Object.entries(TENSES).map(([k, l]) => chip("data-tense", k, l, k === T)).join("")}</div>
+  main.insertAdjacentHTML("beforeend", `<div class="filters">${Object.entries(TENSES).map(([k, l]) => chip("data-tense", k, l, k === T)).join("")}</div>
     <section class="card"><h2>${TENSES[T]}</h2>${intro}
-      <button type="button" class="primary wide" id="vstart">Verbtest starten · ${VTEST_SIZE} Fragen</button></section>
+      <button type="button" class="primary wide" id="vstart">Verbtest starten · ${QUIZ_SIZE} Fragen</button></section>
     <div class="filters"><input id="vq" type="search" placeholder="Verb suchen" value="${esc(S.verbQ)}" aria-label="Verben durchsuchen">${["alle", "unregelmäßig", "regelmäßig"].map(k => chip("data-kind", k, k[0].toUpperCase() + k.slice(1), S.verbKind === k)).join("")}</div>
     ${list.map(v => {
       const forms = conjugate(v, T), reg = T === "praesens" ? regular(v.inf) : forms, irr = irregularIn(v, T);
@@ -593,59 +599,116 @@ function viewVerbs() {
         ${T === "praesens" && v.ex ? `<p lang="es"><b>${esc(v.ex[0])}</b></p><p class="sub">${esc(v.ex[1])}</p>` : ""}
         <button type="button" class="quiet" data-say="${esc(forms.join(", "))}">${ic("speaker")}Anhören</button></details>`;
     }).join("") || `<section class="card"><p class="sub">Kein Verb gefunden.</p></section>`}
-    ${T === "futur" ? "" : `<p class="sub">Markiert: weicht von der Regel ab.</p>`}`;
+    ${T === "futur" ? "" : `<p class="sub">Markiert: weicht von der Regel ab.</p>`}`);
   $("#vq").addEventListener("input", e => {
     S.verbQ = e.target.value; const pos = e.target.selectionStart;
     render(); const f = $("#vq"); f.focus(); f.setSelectionRange(pos, pos);
   });
   for (const b of document.querySelectorAll("[data-kind]")) b.addEventListener("click", () => { S.verbKind = b.dataset.kind; render(); });
   for (const b of document.querySelectorAll("[data-tense]")) b.addEventListener("click", () => { S.tense = b.dataset.tense; render(); });
-  for (const b of document.querySelectorAll("[data-say]")) b.addEventListener("click", () => speak(b.dataset.say));
-  $("#vstart").addEventListener("click", () => {
-    S.vtest = { qs: Array.from({ length: VTEST_SIZE }, () => verbQuestion([T])), i: 0, right: 0, checked: null };
-    render(); scrollTo(0, 0);
-  });
+  bindSay();
+  $("#vstart").addEventListener("click", () => startQuiz({ view: "verben", name: "Verbtest", title: `Verbtest · ${TENSES[T]}`, label: "Form auf Spanisch", back: "Zurück zu den Verben",
+    make: () => { const q = verbQuestion([T]); return { prompt: `${q.inf} · ${PERSONS[q.p]}`, promptLang: "es", sub: `${q.de} · ${PERSONS_DE[q.p]}`, answer: q.answer, say: q.answer }; } }));
 }
 
-function verbTest(main) {
-  const V = S.vtest;
+/* ---------- Kleines Quiz (Verben, Zahlen, Zeiten): 10 Fragen, eintippen, wird nicht gespeichert ---------- */
+const QUIZ_SIZE = 10;
+// spec: { view, name, title, label, back, make: () => Frage } ; Frage: { prompt, promptLang?, sub, answer, show?, say }
+function startQuiz(spec) { S.quiz = { ...spec, qs: Array.from({ length: QUIZ_SIZE }, spec.make), i: 0, right: 0, checked: null }; render(); scrollTo(0, 0); }
+
+function quiz(main) {
+  const V = S.quiz;
   if (V.i >= V.qs.length) {
-    main.innerHTML = `<section class="card center"><p class="sub">Verbtest · ${TENSES[V.qs[0].tense]}</p>
+    main.innerHTML = `<section class="card center"><p class="sub">${esc(V.title)}</p>
       ${ring(Math.round(V.right / V.qs.length * 100))}<p class="word">${V.right} von ${V.qs.length}</p>
-      <button type="button" class="primary wide" id="vagain">Neuer Verbtest</button><button type="button" class="quiet" id="vquit">Zurück zu den Verben</button></section>`;
-    $("#vagain").addEventListener("click", () => { S.vtest = { qs: V.qs.map(q => verbQuestion([q.tense])), i: 0, right: 0, checked: null }; render(); });
-    $("#vquit").addEventListener("click", () => { S.vtest = null; render(); });
+      <button type="button" class="primary wide" id="vagain">Neuer ${esc(V.name)}</button><button type="button" class="quiet" id="vquit">${esc(V.back)}</button></section>`;
+    $("#vagain").addEventListener("click", () => startQuiz(V));
+    $("#vquit").addEventListener("click", () => { S.quiz = null; render(); });
     return;
   }
   const q = V.qs[V.i], c = V.checked;
   main.innerHTML = `<section class="card">
-    <p class="sub">Verbtest · ${TENSES[q.tense]} · Frage ${V.i + 1} von ${V.qs.length}</p>
+    <p class="sub">${esc(V.title)} · Frage ${V.i + 1} von ${V.qs.length}</p>
     <div class="track"><i style="width:${V.i / V.qs.length * 100}%"></i></div>
-    <p class="de big"><span lang="es">${esc(q.inf)}</span> · <span lang="es">${PERSONS[q.p]}</span></p>
-    <p class="sub">${esc(q.de)} · ${PERSONS_DE[q.p]}</p>
+    <p class="de big"${q.promptLang ? ` lang="${q.promptLang}"` : ""}>${esc(q.prompt)}</p>
+    <p class="sub">${esc(q.sub)}</p>
     <form id="vanswer" autocomplete="off">
-      <label class="f">Form auf Spanisch<input id="vgiven" lang="es" autocapitalize="off" autocorrect="off" spellcheck="false" ${c ? "readonly" : ""} value="${esc(c?.given || "")}"></label>
+      <label class="f">${esc(V.label)}<input id="vgiven" lang="es" autocapitalize="off" autocorrect="off" spellcheck="false" ${c ? "readonly" : ""} value="${esc(c?.given || "")}"></label>
       ${c ? "" : charsBar()}
-      ${c ? `<p class="verdict ${c.ok ? "ok" : "no"}">${c.ok ? (c.accent ? "Richtig, achte auf die Akzente: " : "Richtig: ") : "Leider falsch. Richtig: "}<b lang="es">${esc(q.answer)}</b></p>` : ""}
+      ${c ? `<p class="verdict ${c.ok ? "ok" : "no"}">${c.ok ? (c.accent ? "Richtig, achte auf die Akzente: " : "Richtig: ") : "Leider falsch. Richtig: "}<b lang="es">${esc(q.show || q.answer)}</b></p>` : ""}
       <button type="submit" class="primary wide">${c ? (V.i + 1 < V.qs.length ? "Weiter" : "Ergebnis ansehen") : "Prüfen"}</button>
     </form>
-    <button type="button" class="quiet" id="vquit">Verbtest beenden</button></section>`;
+    <button type="button" class="quiet" id="vquit">${esc(V.name)} beenden</button></section>`;
   const inp = $("#vgiven");
   $("#vanswer").addEventListener("submit", e => {
     e.preventDefault();
     if (!V.checked) {
       const r = checkAnswer(inp.value, q.answer); V.checked = { given: inp.value.trim(), ...r };
-      if (r.ok) { V.right++; speak(q.answer); }
+      if (r.ok) { V.right++; speak(q.say); }
       buzz(r.ok); render();
-      if (r.ok && !r.accent) autoNext($("#vanswer"), () => S.vtest === V && V.checked && V.qs[V.i] === q);
+      if (r.ok && !r.accent) autoNext($("#vanswer"), () => S.quiz === V && V.checked && V.qs[V.i] === q);
       return;
     }
     clearTimeout(autoT); V.checked = null; V.i++;
     render();
   });
-  $("#vquit").addEventListener("click", () => { clearTimeout(autoT); S.vtest = null; render(); });
+  $("#vquit").addEventListener("click", () => { clearTimeout(autoT); S.quiz = null; render(); });
   if (!c) bindChars(inp);
   (c ? $("#vanswer button") : inp).focus();
+}
+
+// Umschalter Verben | Zahlen | Zeiten; ein laufendes Quiz gehört zu seiner Ansicht
+function lookup(main, v) {
+  if (S.quiz && S.quiz.view !== v) S.quiz = null;
+  if (S.quiz) { quiz(main); return true; }
+  main.insertAdjacentHTML("afterbegin", `<div class="seg" role="navigation" aria-label="Nachschlagen">${LOOKUP.map(k => `<a href="#${k}" aria-current="${k === v ? "page" : "false"}">${k[0].toUpperCase() + k.slice(1)}</a>`).join("")}</div>`);
+  return false;
+}
+const sayRow = (es, de, extra = "") => `<tr><th lang="es"><button type="button" class="say" data-say="${esc(es)}">${esc(es)}</button></th><td>${esc(de)}</td>${extra ? `<td class="sub">${esc(extra)}</td>` : ""}</tr>`;
+const hintList = items => `<ul class="hints">${items.map(h => `<li>${h}</li>`).join("")}</ul>`;
+const bindSay = () => { for (const b of document.querySelectorAll("[data-say]")) b.addEventListener("click", () => speak(b.dataset.say)); };
+
+/* ---------- Zahlen ---------- */
+function viewNumbers() {
+  const main = $("main");
+  $("#stats").textContent = "Zahlen 0–100";
+  main.innerHTML = "";
+  if (lookup(main, "zahlen")) return;
+  main.insertAdjacentHTML("beforeend", `<section class="card"><h2>Zahlen 0–100</h2>
+      <p class="sub">Antippen liest die Zahl vor. Farbig: Zahlen mit eigener Regel, siehe Hinweise.</p>
+      <button type="button" class="primary wide" id="qstart">Zahlentest starten · ${QUIZ_SIZE} Fragen</button></section>
+    <section class="card"><div class="numgrid">${Array.from({ length: 101 }, (_, n) => { const note = numberNote(n);
+      return `<button type="button" class="num${note ? " special" : ""}" data-say="${numberWord(n)}"${note ? ` title="${note}"` : ""}><b>${n}</b><span lang="es">${numberWord(n)}</span></button>`; }).join("")}</div>
+      <p class="sub legend-num"><i class="num special"></i> eigene Regel: 0–15 eigene Wörter, 16–19 und 21–29 ein Wort, 100 = cien</p></section>
+    <section class="card"><h3>Darauf musst du achten</h3><dl class="rules">${NUMBER_HINTS.map(([t, x]) => `<dt>${t}</dt><dd>${x}</dd>`).join("")}</dl></section>
+    <section class="card"><h3>Ordnungszahlen 1.–10.</h3><table class="conj"><tbody>${ORDINALS.map(([n, es, note]) => sayRow(es, n, note)).join("")}</tbody></table></section>`);
+  bindSay();
+  $("#qstart").addEventListener("click", () => startQuiz({ view: "zahlen", name: "Zahlentest", title: "Zahlentest", label: "Als Wort auf Spanisch", back: "Zurück zu den Zahlen", make: () => numberQuestion() }));
+}
+
+/* ---------- Zeiten ---------- */
+function viewTimes() {
+  const main = $("main"), now = new Date();
+  $("#stats").textContent = "Tage, Monate, Uhrzeit";
+  main.innerHTML = "";
+  if (lookup(main, "zeiten")) return;
+  const today = `Hoy es ${DAYS[(now.getDay() + 6) % 7][0]}, ${dateText(now.getDate(), now.getMonth() + 1).replace(/^el /, "")} de ${now.getFullYear()}.`;
+  const clock = clockText(now.getHours(), now.getMinutes() - now.getMinutes() % 5);
+  const examples = [[1, 0], [2, 0], [3, 5], [4, 15], [5, 30], [6, 40], [7, 45], [12, 0], [13, 30], [20, 55]];
+  const block = (id, title, rows, hints) => `<section class="card" id="${id}"><h3>${title}</h3><table class="conj"><tbody>${rows}</tbody></table>${hintList(hints)}</section>`;
+  main.insertAdjacentHTML("beforeend", `<section class="card"><h2>Zeiten</h2>
+      <p class="sub">Wochentage, Monate, Jahreszeiten, Tageszeiten, Uhrzeit und Datum. Antippen liest vor.</p>
+      <p class="today"><button type="button" class="say" data-say="${esc(today)}" lang="es">${esc(today)}</button></p>
+      <button type="button" class="primary wide" id="qstart">Zeitentest starten · ${QUIZ_SIZE} Fragen</button></section>
+    ${block("tage", "Wochentage", DAYS.map(([es, de]) => sayRow(es, de)).join(""), TIME_HINTS.days)}
+    ${block("monate", "Monate", MONTHS.map(([es, de]) => sayRow(es, de)).join(""), TIME_HINTS.months)}
+    ${block("jahreszeiten", "Jahreszeiten", SEASONS.map(([es, de, when]) => sayRow(es, de, when)).join(""), TIME_HINTS.seasons)}
+    ${block("tageszeiten", "Tageszeiten", DAYTIMES.map(([es, de, when]) => sayRow(es, de, when)).join("") + RELATIVE.map(([es, de]) => sayRow(es, de)).join(""), TIME_HINTS.daytimes)}
+    <section class="card" id="uhrzeit"><h3>Uhrzeit</h3><p>Jetzt: <button type="button" class="say" data-say="${esc(clock)}" lang="es">${esc(clock[0].toUpperCase() + clock.slice(1))}.</button></p>
+      <table class="conj"><tbody>${examples.map(([h, m]) => sayRow(clockText(h, m), `${h}:${String(m).padStart(2, "0")}`)).join("")}</tbody></table>${hintList(TIME_HINTS.clock)}</section>
+    <section class="card" id="datum"><h3>Datum</h3><table class="conj"><tbody>${[[31, 12, 2026], [1, 1, 2027], [15, 8], [23, 4]].map(([d, m, y]) => sayRow(dateText(d, m, y), `${d}.${m}.${y ? y : ""}`)).join("")}</tbody></table>${hintList(TIME_HINTS.date)}</section>`);
+  bindSay();
+  $("#qstart").addEventListener("click", () => startQuiz({ view: "zeiten", name: "Zeitentest", title: "Zeitentest", label: "Auf Spanisch", back: "Zurück zu den Zeiten", make: () => timeQuestion() }));
 }
 
 /* ---------- Statistik ---------- */

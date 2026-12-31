@@ -133,3 +133,11 @@ test("CSV: Semikolon, Anführungszeichen und Zeilenumbrüche maskiert", () => {
   assert.equal(toCsv([["es", "de"], ["la casa", "das Haus"]]), "es;de\r\nla casa;das Haus\r\n");
   assert.equal(toCsv([['sag "hola"', "a;b", null, 3]]), '"sag ""hola""";"a;b";;3\r\n');
 });
+
+test("Randfälle: fehlende Bedeutung und fehlender Text", async () => {
+  const { sameMeaning, parseBulk } = await import("../../srs.js");
+  assert.equal(sameMeaning(null, "der Hund"), false);
+  assert.equal(sameMeaning(undefined, undefined), false);
+  assert.deepEqual(parseBulk(null), { rows: [], errors: [] });
+  assert.deepEqual(parseBulk(undefined), { rows: [], errors: [] });
+});

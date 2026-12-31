@@ -1,5 +1,4 @@
-import { test, expect } from "@playwright/test";
-import { FAKE, open } from "./helpers.js";
+import { expect, FAKE, open, test } from "./helpers.js";
 import { BASIS } from "../../words.js";
 
 const WORDS = [["la casa", "das Haus", "Mi casa es grande.", "Mein Haus ist groß."], ["el perro", "der Hund"], ["la sandía", "die Wassermelone"]];
@@ -140,9 +139,17 @@ test("Keine Fehler in der Konsole beim Durchklicken aller Bereiche", async ({ pa
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => m.type() === "error" && errors.push(m.text()));
   await open(page, "#lernen", { words: WORDS });
-  for (const name of ["Test", "Vokabeln", "Verben", "Lernen"]) {
-    await page.getByRole("navigation").getByRole("link", { name }).click();
-    await expect(page.getByRole("navigation").getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+  const tabs = page.getByRole("navigation", { name: "Bereiche" });
+  for (const name of ["Test", "Vokabeln", "Nachschlagen", "Statistik", "Lernen"]) {
+    await tabs.getByRole("link", { name }).click();
+    await expect(tabs.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+  }
+  await tabs.getByRole("link", { name: "Nachschlagen" }).click();
+  const seg = page.getByRole("navigation", { name: "Nachschlagen" });
+  for (const name of ["Zahlen", "Zeiten", "Verben"]) {
+    await seg.getByRole("link", { name }).click();
+    await expect(seg.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+    await expect(tabs.getByRole("link", { name: "Nachschlagen" })).toHaveAttribute("aria-current", "page");
   }
   expect(errors).toEqual([]);
 });
@@ -506,4 +513,218 @@ test("Statistik: Kacheln, Lernkalender, Kurve mit Fadenkreuz, Themen", async ({ 
   await expect(page.locator(".table tbody tr").last()).toContainText("2");
   await expect(page.locator(".topicbars li").first()).toContainText("Wohnen & Stadt");
   await expect(page.locator(".topicbars li").first()).toContainText("1/1");
+});
+
+/* ---------- Nachschlagen: Zahlen und Zeiten (Version 1.4) ---------- */
+
+// Fester Zufall für die Quiz-Fragen: Math.random liefert der Reihe nach diese Werte
+const fixRandom = (page, vals) => page.addInitScript(v => { let i = 0; Math.random = () => v[i++ % v.length]; }, vals);
+
+test("Zahlen: 0–100 mit Wort, Markierung, Vorlesen, Hinweise mit Ausnahmen", async ({ page }) => {
+  await page.addInitScript(() => { window.__said = []; speechSynthesis.speak = u => window.__said.push(u.text); });
+  await open(page, "#zahlen");
+  await expect(page.locator(".numgrid .num")).toHaveCount(101);
+  await expect(page.locator(".numgrid .num").nth(47)).toContainText("cuarenta y siete");
+  await expect(page.locator(".numgrid .num").nth(100)).toContainText("cien");
+  await expect(page.locator(".numgrid .num").nth(22)).toHaveClass(/special/);
+  await expect(page.locator(".numgrid .num").nth(47)).not.toHaveClass(/special/);
+  await page.locator(".numgrid .num").nth(16).click();
+  expect(await page.evaluate(() => window.__said.at(-1))).toBe("dieciséis");
+  await expect(page.locator(".rules")).toContainText("Ausnahme");
+  await expect(page.locator(".rules")).toContainText("veintiún años");
+  await expect(page.getByRole("button", { name: "primero" })).toBeVisible();
+});
+
+test("Zahlentest: 10 Fragen, richtig und falsch, zurück zu den Zahlen", async ({ page }) => {
+  await fixRandom(page, [0.47]); // immer 47
+  await open(page, "#zahlen");
+  await page.getByRole("button", { name: /Zahlentest starten/ }).click();
+  await expect(page.locator(".de.big")).toHaveText("47");
+  await page.getByLabel("Als Wort auf Spanisch").fill("cuarenta y siete");
+  await page.getByRole("button", { name: "Prüfen" }).click();
+  await expect(page.locator(".verdict")).toContainText("Richtig");
+  await page.getByRole("button", { name: "Weiter" }).click();
+  for (let i = 1; i < 10; i++) {
+    await page.getByRole("button", { name: "Prüfen" }).click();
+    await expect(page.locator(".verdict")).toContainText("cuarenta y siete");
+    await page.getByRole("button", { name: /Weiter|Ergebnis ansehen/ }).click();
+  }
+  await expect(page.locator(".word")).toHaveText("1 von 10");
+  await expect(page.locator(".ring")).toContainText("10 %");
+  await page.getByRole("button", { name: "Neuer Zahlentest" }).click();
+  await expect(page.getByText("Zahlentest · Frage 1 von 10")).toBeVisible();
+  await page.getByRole("button", { name: "Zahlentest beenden" }).click();
+  await expect(page.locator(".numgrid .num")).toHaveCount(101);
+});
+
+test("Ein laufendes Quiz gehört zu seiner Ansicht: Wechsel beendet es", async ({ page }) => {
+  await open(page, "#zahlen");
+  await page.getByRole("button", { name: /Zahlentest starten/ }).click();
+  await expect(page.getByText(/Zahlentest · Frage 1/)).toBeVisible();
+  await page.goto("/#zeiten");
+  await expect(page.getByRole("heading", { name: "Wochentage" })).toBeVisible();
+  await page.goto("/#zahlen");
+  await expect(page.locator(".numgrid .num")).toHaveCount(101);
+});
+
+test("Zeiten: Wochentage, Monate, Jahreszeiten, Tageszeiten, Uhrzeit, Datum mit Hinweisen", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T14:32:00"));
+  await open(page, "#zeiten");
+  await expect(page.locator("#tage tbody tr")).toHaveCount(7);
+  await expect(page.locator("#monate tbody tr")).toHaveCount(12);
+  await expect(page.locator("#jahreszeiten tbody tr")).toHaveCount(4);
+  await expect(page.locator("#tageszeiten")).toContainText("mañana por la mañana");
+  await expect(page.locator(".today")).toHaveText("Hoy es jueves, treinta y uno de diciembre de 2026.");
+  await expect(page.locator("#uhrzeit")).toContainText("Jetzt: Son las dos y media.");
+  await expect(page.locator("#uhrzeit")).toContainText("es la una");
+  await expect(page.locator("#uhrzeit")).toContainText("son las ocho menos cuarto");
+  await expect(page.locator("#tage .hints")).toContainText("los sábados");
+  await expect(page.locator("#datum")).toContainText("el primero");
+});
+
+test("Zeitentest: Uhrzeit mit und ohne „son las“, Datum, Ergebnis", async ({ page }) => {
+  // Fragenart Uhrzeit (0.72), Stunde 14 (0.58), Minute 30 (0.55); danach immer gleich
+  await fixRandom(page, [0.72, 0.58, 0.55]);
+  await open(page, "#zeiten");
+  await page.getByRole("button", { name: /Zeitentest starten/ }).click();
+  await expect(page.locator(".de.big")).toHaveText("14:30 Uhr");
+  await page.getByLabel("Auf Spanisch").fill("las dos y media");
+  await page.getByRole("button", { name: "Prüfen" }).click();
+  await expect(page.locator(".verdict")).toContainText("Richtig: son las dos y media");
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await page.getByLabel("Auf Spanisch").fill("Son las dos y media.");
+  await page.getByRole("button", { name: "Prüfen" }).click();
+  await expect(page.locator(".verdict")).toContainText("Richtig");
+  await page.getByRole("button", { name: "Zeitentest beenden" }).click();
+  await expect(page.getByRole("heading", { name: "Uhrzeit" })).toBeVisible();
+});
+
+/* ---------- Fehlerfälle und Randfälle (aus dem Abdeckungsbericht) ---------- */
+
+const FAIL = "Das hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.";
+
+test("Lernen: fertig für heute, dann 10 weitere neue Wörter", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("settings", JSON.stringify({ newPerDay: 1 })));
+  const tomorrow = (() => { const x = new Date(); x.setDate(x.getDate() + 1); return x.toISOString().slice(0, 10); })();
+  await open(page, "#lernen", { words: [["la casa", "das Haus"], ["el perro", "der Hund"], ["el gato", "die Katze", null, null, null, { due: tomorrow, interval: 1, learned_on: "2026-01-01" }]] });
+  await page.getByRole("button", { name: "Antwort zeigen" }).click();
+  await page.getByRole("button", { name: /^Gut/ }).click();
+  await expect(page.locator(".word")).toHaveText("¡Hecho!");
+  await expect(page.locator("main")).toContainText("Morgen sind 2 Wörter fällig");
+  await page.getByRole("button", { name: "10 weitere neue Wörter" }).click();
+  await expect(page.locator(".word")).toHaveText("el perro");
+});
+
+test("Speichern scheitert: Meldung, nichts geht verloren, zweiter Versuch klappt", async ({ page }) => {
+  await open(page, "#lernen", { words: WORDS });
+  // Bewertung
+  await page.getByRole("button", { name: "Antwort zeigen" }).click();
+  await page.evaluate(() => { window.__fail = "error"; });
+  await page.getByRole("button", { name: /^Gut/ }).click();
+  await expect(page.locator("#toast")).toHaveText(FAIL);
+  await expect(page.locator(".word")).toHaveText("la casa"); // Antwort bleibt aufgedeckt
+  await page.getByRole("button", { name: /^Gut/ }).click();
+  await expect(page.locator(".word")).toHaveText("el perro");
+  // Neue Vokabel, ohne Netz
+  await page.getByRole("navigation", { name: "Bereiche" }).getByRole("link", { name: "Vokabeln" }).click();
+  await page.getByLabel("Spanisch").fill("el queso");
+  await page.getByLabel("Deutsch").fill("der Käse");
+  await page.evaluate(() => { window.__fail = "offline"; });
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.locator("#toast")).toHaveText("Dafür brauchst du eine Verbindung zum Internet.");
+  await expect(page.getByLabel("Spanisch")).toHaveValue("el queso");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.locator("#toast")).toHaveText("Gespeichert: el queso");
+  // Ändern und Löschen im Blatt
+  await page.getByRole("button", { name: /el queso/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Vokabel ändern" });
+  await sheet.getByLabel("Deutsch").fill("der Käse (Lebensmittel)");
+  await page.evaluate(() => { window.__fail = "error"; });
+  await sheet.getByRole("button", { name: "Ändern" }).click();
+  await expect(page.locator("#toast")).toHaveText(FAIL);
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Ändern" })).toBeEnabled();
+  page.once("dialog", d => d.accept());
+  await page.evaluate(() => { window.__fail = "error"; });
+  await sheet.getByRole("button", { name: "Löschen" }).click();
+  await expect(page.locator("#toast")).toHaveText(FAIL);
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Abbrechen" }).click();
+  // Sammeleingabe
+  await page.getByText("Mehrere auf einmal einfügen").click();
+  await page.getByLabel("Vokabeln, eine pro Zeile").fill("la leche; die Milch");
+  await page.evaluate(() => { window.__fail = "error"; });
+  await page.getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await expect(page.locator("#toast")).toHaveText(FAIL);
+  await expect(page.getByRole("button", { name: "Übernehmen", exact: true })).toBeEnabled();
+});
+
+test("Testergebnis speichern scheitert: Antworten bleiben, erneut versuchen", async ({ page }) => {
+  await open(page, "#test", { words: [["la casa", "das Haus"]] });
+  await page.getByRole("button", { name: "Test starten" }).click();
+  await page.getByLabel("Auf Spanisch").fill("casa");
+  await page.getByRole("button", { name: "Prüfen" }).click();
+  await page.evaluate(() => { window.__fail = "error"; });
+  await page.getByRole("button", { name: "Ergebnis ansehen" }).click();
+  await expect(page.locator("#toast")).toHaveText(FAIL);
+  await page.getByRole("button", { name: "Ergebnis ansehen" }).click();
+  await expect(page.locator(".word")).toHaveText("1 von 1");
+  expect(await page.evaluate(() => __db.tests.length)).toBe(1);
+});
+
+test("Blatt am Griff nach unten ziehen: kurz = bleibt, weit = schließt", async ({ page }) => {
+  await open(page, "#vokabeln", { words: WORDS });
+  await page.getByRole("button", { name: /la casa/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Vokabel ändern" });
+  const drag = async (dy, steps, pause) => {
+    await expect.poll(() => page.evaluate(() => document.querySelector("#sheet").getAnimations().length)).toBe(0); // erst greifen, wenn das Blatt ruhig steht
+    const g = await sheet.locator(".grab").boundingBox();
+    if (!g || !g.height) return false;
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
+    for (let i = 1; i <= steps; i++) { await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + dy * i / steps); if (pause) await page.waitForTimeout(pause); }
+    await page.mouse.up();
+    return true;
+  };
+  if (!(await drag(-40, 4, 30))) return; // Desktop: Dialog ohne Griff
+  if (!(await drag(30, 6, 40))) return;
+  await expect(sheet).toBeVisible();
+  await drag(500, 8, 0);
+  await expect(sheet).toBeHidden();
+});
+
+test("Vokabeln nicht erreichbar: verständliche Meldung statt leerer Seite", async ({ page }) => {
+  await open(page, "#lernen", { failLoad: true });
+  await expect(page.locator("main")).toContainText("Deine Vokabeln sind gerade nicht erreichbar");
+});
+
+test("Offline gestartet: Hinweis; wieder online: gespeicherte Änderungen werden übertragen", async ({ page, context }) => {
+  await open(page, "#lernen", { words: WORDS, offline: true });
+  await expect(page.locator("#toast")).toContainText("Offline: Du lernst mit dem gespeicherten Stand");
+  await context.setOffline(true);
+  await expect(page.locator("#net")).toBeVisible();
+  await page.evaluate(() => { window.__pending = 2; });
+  await context.setOffline(false);
+  await expect(page.locator("#toast")).toHaveText("2 Änderungen übertragen");
+  await expect(page.locator("#net")).toBeHidden();
+});
+
+test("Sonderzeichen in Vokabeln werden als Text gezeigt, nicht als HTML", async ({ page }) => {
+  const evil = `<img src=x onerror="window.__xss=1">`;
+  await open(page, "#vokabeln", { words: [[evil, `"Tom" & 'Jerry'`, "<b>fett</b>", null, "<i>Thema</i>"]] });
+  await expect(page.getByRole("button", { name: /Tom/ })).toContainText(evil);
+  await expect(page.getByRole("button", { name: /Tom/ })).toContainText(`"Tom" & 'Jerry'`);
+  await expect(page.locator("#list img")).toHaveCount(0);
+  await page.goto("/#lernen");
+  await expect(page.locator(".word")).toHaveText(evil);
+  await expect(page.locator(".ex")).toHaveText("<b>fett</b>");
+  expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+});
+
+test("Startpaket übernehmen scheitert: Meldung, Knopf wieder aktiv", async ({ page }) => {
+  await open(page, "#vokabeln", { words: [["hola", "hallo"]] });
+  const more = page.getByRole("button", { name: /aus dem Startpaket übernehmen/ });
+  await page.evaluate(() => { window.__fail = "error"; });
+  await more.click();
+  await expect(page.locator("#toast")).toHaveText("Das hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.");
+  await expect(more).toBeEnabled();
 });

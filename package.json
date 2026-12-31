@@ -1,13 +1,15 @@
 {
   "name": "espanol",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test tests/unit/",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "coverage": "node tests/coverage.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.1"
+    "@playwright/test": "1.66.1",
+    "monocart-coverage-reports": "^3.3.3"
   }
 }
