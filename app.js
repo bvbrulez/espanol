@@ -26,6 +26,12 @@ function speak(text) {
   } catch (x) {}
 }
 
+/* ---------- Hell/Dunkel (isDark, applyTheme: index.html) ---------- */
+const syncSwitch = () => $("#theme").setAttribute("aria-checked", isDark());
+$("#theme").addEventListener("click", () => { localStorage.setItem("theme", isDark() ? "light" : "dark"); applyTheme(); syncSwitch(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyTheme(); syncSwitch(); });
+syncSwitch();
+
 /* ---------- Aufs Handy speichern ---------- */
 // Chrome/Android bietet einen eigenen Installationsdialog an; sonst (iPhone, Desktop) erklären wir den Weg.
 let installEvt = null;
@@ -296,6 +302,7 @@ async function start() {
   const { data: { session } } = await sb.auth.getSession();
   sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_IN" && !session || ev === "SIGNED_OUT") location.reload(); });
   if (!session) return viewLogin();
+  $("#user").textContent = session.user.email || "";
   $("#logout").hidden = false;
   $("#logout").addEventListener("click", () => sb.auth.signOut());
   try { [S.words, S.tests] = await Promise.all([loadWords(), loadTests()]); }

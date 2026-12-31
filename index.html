@@ -4,8 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f2f2f7">
+<script>
+// Hell/Dunkel: gespeicherte Wahl, sonst Systemeinstellung. Läuft vor dem ersten Zeichnen.
+function isDark() { const t = localStorage.getItem("theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
+function applyTheme() {
+  document.documentElement.style.colorScheme = localStorage.getItem("theme") || "";
+  document.querySelector('meta[name="theme-color"]').content = isDark() ? "#000000" : "#f2f2f7";
+}
+applyTheme();
+</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Español">
@@ -19,7 +27,7 @@
   --line:light-dark(rgb(60 60 67/.13),rgb(84 84 88/.5));--fill:light-dark(rgb(118 118 128/.12),rgb(118 118 128/.24));
   --red:light-dark(#d62f1f,#ff6b5a);--sun:light-dark(#f5a300,#ffcc33);--ok:light-dark(#1f8a3b,#30d158);--blue:light-dark(#0066cc,#4da3ff);
   --bar:light-dark(rgb(249 249 251/.78),rgb(22 22 24/.72));
-  --shadow:light-dark(0 1px 2px rgb(0 0 0/.04),none),light-dark(0 10px 30px rgb(0 0 0/.07),none);
+  --shadow:0 1px 2px light-dark(rgb(0 0 0/.04),transparent),0 10px 30px light-dark(rgb(0 0 0/.07),transparent),0 0 0 .5px light-dark(transparent,var(--line));
   --ease:cubic-bezier(.2,.8,.2,1);--tabbar:calc(64px + env(safe-area-inset-bottom))}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
@@ -30,7 +38,14 @@ header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:8px 0
 h1{margin:0;margin-right:auto;font-size:2.125rem;line-height:1.05;font-weight:800;letter-spacing:-.03em;
   background:linear-gradient(100deg,var(--red) 0 55%,var(--sun) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 h1 span{color:inherit}
-#stats{order:3;width:100%;margin:0;font-size:.9375rem}
+.meta{order:3;width:100%;display:flex;justify-content:space-between;gap:12px;font-size:.9375rem}
+.meta>*{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#user{flex:0 1 auto}
+.theme{display:flex;align-items:center;gap:8px;font-size:.875rem;font-weight:600;color:var(--sub);cursor:pointer}
+[role=switch]{position:relative;width:51px;min-height:31px;height:31px;padding:0;border-radius:99px;background:var(--fill);flex:none}
+[role=switch]::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgb(0 0 0/.2);transition:transform .25s var(--ease)}
+[role=switch][aria-checked=true]{background:var(--ok)}
+[role=switch][aria-checked=true]::after{transform:translateX(20px)}
 h2{margin:0 0 8px;font-size:1.5rem;line-height:1.2;letter-spacing:-.02em;font-weight:700}
 h3{margin:20px 0 8px;font-size:1.125rem;letter-spacing:-.01em}
 .card>h3:first-child{margin-top:0}
@@ -48,7 +63,7 @@ body.out nav,body.out #stats{display:none}
 @media (min-width:760px){
   body{padding-bottom:48px}
   header{max-width:1080px}
-  #stats{order:0;width:auto}
+  .meta{order:0;width:auto;gap:16px}
   nav{position:sticky;top:12px;inset:auto;margin:4px auto 24px;width:max-content;height:auto;grid-template-columns:repeat(4,auto);gap:2px;padding:4px;border:0;border-radius:99px;
     box-shadow:var(--shadow),0 0 0 .5px var(--line)}
   nav a{grid-auto-flow:column;gap:6px;padding:8px 18px;font-size:.9375rem;border-radius:99px}
@@ -62,7 +77,6 @@ body.out nav,body.out #stats{display:none}
 }
 
 .card{background:var(--card);border-radius:22px;padding:24px;margin-bottom:16px;box-shadow:var(--shadow)}
-@media (prefers-color-scheme:dark){.card{box-shadow:0 0 0 .5px var(--line)}}
 .center{text-align:center}
 .word{font-size:clamp(2.25rem,8vw,3rem);font-weight:750;line-height:1.08;letter-spacing:-.025em;margin:0}
 .ex{font-size:1.1875rem;margin:12px 0 0;color:var(--ink)}
@@ -163,7 +177,10 @@ hr~*,.verdict,.verb[open]>:not(summary){animation:rise .35s var(--ease) both}
 </style>
 </head>
 <body>
-<header><h1>Espa<span>ñ</span>ol</h1><span class="sub" id="stats"></span><button type="button" id="logout" hidden>Abmelden</button></header>
+<header><h1>Espa<span>ñ</span>ol</h1>
+  <div class="meta"><span class="sub" id="stats"></span><span class="sub" id="user"></span></div>
+  <label class="theme">🌙<button type="button" role="switch" id="theme" aria-checked="false" aria-label="Dunkelmodus"></button></label>
+  <button type="button" id="logout" hidden>Abmelden</button></header>
 <nav aria-label="Bereiche"><a href="#lernen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h11a2 2 0 0 1 2 2v11"/><rect x="4" y="7" width="13" height="13" rx="2"/></svg><span>Lernen</span></a><a href="#test"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg><span>Test</span></a><a href="#vokabeln"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h10.5M9 8.5h5"/></svg><span>Vokabeln</span></a><a href="#verben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 18 4.5-12L13 18M5.8 14h5.4"/><path d="M15.5 11.5c.6-1 1.6-1.5 2.7-1.5 1.6 0 2.8 1 2.8 2.7V18m0-3.2c-.7-.4-1.6-.6-2.5-.6-1.5 0-2.8.7-2.8 2.1 0 1.2 1 1.9 2.1 1.9 1.4 0 2.6-.8 3.2-2"/></svg><span>Verben</span></a></nav>
 <main><p class="sub">Lädt …</p></main>
 <footer><button type="button" id="install"><img src="icons/icon.svg" alt="">Aufs Handy speichern</button></footer>
