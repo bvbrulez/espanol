@@ -163,13 +163,13 @@ function stats() {
 function emptyWords(main) {
   $("#stats").textContent = "";
   main.innerHTML = `<section class="card center"><h2>Noch keine Vokabeln</h2>
-    <p class="sub">Übernimm die 135 häufigsten Wörter als Startpaket oder trag unter „Vokabeln“ deine eigenen ein.</p>
+    <p class="sub">Übernimm das Startpaket mit ${BASIS.length} Wörtern oder trag unter „Vokabeln“ deine eigenen ein.</p>
     <button type="button" class="primary wide" id="basis">Startpaket übernehmen</button></section>`;
   $("#basis").addEventListener("click", async e => {
     e.target.disabled = true;
     try {
       S.words.push(...await addWords(BASIS.map(([es, de, ex, exde]) => ({ es, de, ex, exde, source: "basis" }))));
-      S.learn = null; toast("135 Wörter übernommen"); render();
+      S.learn = null; toast(`${BASIS.length} Wörter übernommen`); render();
     } catch (x) { e.target.disabled = false; fail(x); }
   });
 }
@@ -195,7 +195,7 @@ function viewWords() {
       </div>
     </form>
     <section class="card"><input id="filter" type="search" placeholder="In ${S.words.length} Wörtern suchen" value="${esc(S.filter)}" aria-label="Vokabeln durchsuchen">
-      ${S.words.length ? "" : `<p class="sub">Noch keine Vokabeln. <button type="button" class="link" id="basis">Startpaket mit 135 Wörtern übernehmen</button></p>`}
+      ${S.words.length ? "" : `<p class="sub">Noch keine Vokabeln. <button type="button" class="link" id="basis">Startpaket mit ${BASIS.length} Wörtern übernehmen</button></p>`}
       <ul class="rows" id="list">${list.map(x => `<li><button type="button" class="row" data-id="${x.id}"><span><b lang="es">${esc(x.es)}</b> · ${esc(x.de)}</span><span class="sub">${x.source === "basis" ? "Startpaket" : "eigene"}</span></button></li>`).join("")}</ul></section>`;
 
   const form = $("#wform"), err = $("#err"), val = id => $("#" + id).value.trim().replace(/\s+/g, " ");
@@ -229,7 +229,6 @@ function viewWords() {
 }
 
 /* ---------- Verben ---------- */
-const EXAMPLE = new Map(BASIS.map(([es, , ex, exde]) => [es, { ex, exde }]));
 function viewVerbs() {
   const main = $("main"), q = S.verbQ.toLowerCase();
   $("#stats").textContent = `${VERBS.length} Verben`;
@@ -243,11 +242,11 @@ function viewVerbs() {
     </section>
     <div class="filters"><input id="vq" type="search" placeholder="Verb suchen" value="${esc(S.verbQ)}" aria-label="Verben durchsuchen">${["alle", "unregelmäßig", "regelmäßig"].map(chip).join("")}</div>
     ${list.map(v => {
-      const reg = regular(v.inf), ex = EXAMPLE.get(v.inf);
+      const reg = regular(v.inf), ex = v.ex;
       return `<details class="card verb"><summary><span><b lang="es">${esc(v.inf)}</b> · ${esc(v.de)}</span>${v.irregular ? `<span class="tag">unregelmäßig</span>` : ""}</summary>
         <table class="conj"><tbody>${v.forms.map((f, i) => `<tr><th lang="es">${PERSONS[i]}<small>${PERSONS_DE[i]}</small></th><td lang="es">${f !== reg[i] ? `<mark>${esc(f)}</mark>` : esc(f)}</td></tr>`).join("")}</tbody></table>
         ${v.note ? `<p class="sub">${esc(v.note)}</p>` : ""}
-        ${ex ? `<p lang="es"><b>${esc(ex.ex)}</b></p><p class="sub">${esc(ex.exde)}</p>` : ""}
+        ${ex ? `<p lang="es"><b>${esc(ex[0])}</b></p><p class="sub">${esc(ex[1])}</p>` : ""}
         <button type="button" class="quiet" data-say="${esc(v.forms.join(", "))}">Anhören</button></details>`;
     }).join("") || `<section class="card"><p class="sub">Kein Verb gefunden.</p></section>`}
     <p class="sub">Markiert: weicht von der Regel ab.</p>`;

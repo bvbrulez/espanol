@@ -7,6 +7,60 @@ const ENDINGS = { ar: ["o", "as", "a", "amos", "áis", "an"], er: ["o", "es", "e
 /** Präsens nach der Regel: Stamm + Endung. */
 export const regular = inf => ENDINGS[inf.slice(-2)].map(e => inf.slice(0, -2) + e);
 
+// Beispielsatz je Verb: [Spanisch, Deutsch]
+const EXAMPLES = {
+  "ser": ["Soy de Alemania.","Ich bin aus Deutschland."],
+  "estar": ["Estoy cansado.","Ich bin müde."],
+  "tener": ["Tengo dos hermanos.","Ich habe zwei Geschwister."],
+  "hacer": ["¿Qué haces hoy?","Was machst du heute?"],
+  "ir": ["Voy al trabajo en bici.","Ich fahre mit dem Rad zur Arbeit."],
+  "poder": ["¿Puedo pagar con tarjeta?","Kann ich mit Karte zahlen?"],
+  "decir": ["¿Qué dices?","Was sagst du?"],
+  "querer": ["Quiero un café, por favor.","Ich möchte einen Kaffee, bitte."],
+  "saber": ["No sé nadar.","Ich kann nicht schwimmen."],
+  "ver": ["Te veo mañana.","Wir sehen uns morgen."],
+  "dar": ["Dame la mano.","Gib mir die Hand."],
+  "venir": ["¿Vienes con nosotros?","Kommst du mit uns?"],
+  "hablar": ["Hablo un poco de español.","Ich spreche ein bisschen Spanisch."],
+  "llegar": ["El tren llega a las ocho.","Der Zug kommt um acht an."],
+  "pasar": ["¿Qué pasa?","Was ist los?"],
+  "deber": ["Debes descansar.","Du solltest dich ausruhen."],
+  "poner": ["Pon el libro en la mesa.","Leg das Buch auf den Tisch."],
+  "parecer": ["Me parece bien.","Das finde ich gut."],
+  "quedar": ["¿Quedamos a las seis?","Treffen wir uns um sechs?"],
+  "creer": ["Creo que sí.","Ich glaube schon."],
+  "llevar": ["Llevo una chaqueta.","Ich trage eine Jacke."],
+  "dejar": ["Déjame en paz.","Lass mich in Ruhe."],
+  "seguir": ["Sigue recto.","Geh geradeaus weiter."],
+  "encontrar": ["No encuentro mis llaves.","Ich finde meine Schlüssel nicht."],
+  "llamar": ["Te llamo luego.","Ich rufe dich später an."],
+  "pensar": ["Pienso en ti.","Ich denke an dich."],
+  "salir": ["Salgo de casa a las siete.","Ich gehe um sieben aus dem Haus."],
+  "volver": ["Vuelvo en cinco minutos.","Ich bin in fünf Minuten zurück."],
+  "tomar": ["¿Tomamos algo?","Trinken wir etwas?"],
+  "conocer": ["¿Conoces Madrid?","Kennst du Madrid?"],
+  "vivir": ["Vivo en una ciudad pequeña.","Ich wohne in einer kleinen Stadt."],
+  "sentir": ["Lo siento mucho.","Es tut mir sehr leid."],
+  "trabajar": ["Trabajo desde casa.","Ich arbeite von zu Hause."],
+  "comer": ["¿Dónde comemos hoy?","Wo essen wir heute?"],
+  "beber": ["Bebo mucha agua.","Ich trinke viel Wasser."],
+  "entender": ["No entiendo la pregunta.","Ich verstehe die Frage nicht."],
+  "esperar": ["Te espero aquí.","Ich warte hier auf dich."],
+  "buscar": ["Busco la estación.","Ich suche den Bahnhof."],
+  "necesitar": ["Necesito ayuda.","Ich brauche Hilfe."],
+  "gustar": ["Me gusta el mar.","Ich mag das Meer."],
+  "empezar": ["La película empieza ya.","Der Film fängt gleich an."],
+  "abrir": ["¿A qué hora abren?","Um wie viel Uhr öffnen sie?"],
+  "pagar": ["Pago yo.","Ich zahle."],
+  "escribir": ["Escríbeme un mensaje.","Schreib mir eine Nachricht."],
+  "leer": ["Leo antes de dormir.","Ich lese vor dem Schlafen."],
+  "aprender": ["Aprendo español.","Ich lerne Spanisch."],
+  "comprar": ["Compro pan cada mañana.","Ich kaufe jeden Morgen Brot."],
+  "dormir": ["Duermo ocho horas.","Ich schlafe acht Stunden."],
+  "jugar": ["Los niños juegan en el parque.","Die Kinder spielen im Park."],
+  "ayudar": ["¿Me ayudas?","Hilfst du mir?"],
+};
+
 // [Infinitiv, Deutsch, Formen (null = regelmäßig), Hinweis]
 export const VERBS = [
   ["ser", "sein (dauerhaft)", ["soy", "eres", "es", "somos", "sois", "son"], "ganz unregelmäßig"],
@@ -59,4 +113,4 @@ export const VERBS = [
   ["dormir", "schlafen", ["duermo", "duermes", "duerme", "dormimos", "dormís", "duermen"], "o → ue (nicht bei wir und ihr)"],
   ["jugar", "spielen", ["juego", "juegas", "juega", "jugamos", "jugáis", "juegan"], "u → ue (nicht bei wir und ihr)"],
   ["ayudar", "helfen", null],
-].map(([inf, de, forms, note]) => ({ inf, de, irregular: !!forms, forms: forms || regular(inf), note: note || null }));
+].map(([inf, de, forms, note]) => ({ inf, de, irregular: !!forms, forms: forms || regular(inf), note: note || null, ex: EXAMPLES[inf] }));
