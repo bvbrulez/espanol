@@ -83,6 +83,7 @@ const VIEWS = { lernen: viewLearn, test: viewTest, vokabeln: viewWords, verben: 
 const LOOKUP = ["verben", "zahlen", "zeiten"]; // ein Tab „Nachschlagen“ mit Umschalter
 const view = () => VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "lernen";
 function render() {
+  stopListening(); // neue Ansicht oder Frage: Zuhören beenden, damit kein verspätetes Ergebnis in die falsche Frage läuft
   for (const a of document.querySelectorAll("nav a")) a.setAttribute("aria-current", a.hash === "#" + (LOOKUP.includes(view()) ? "verben" : view()) ? "page" : "false");
   VIEWS[view()]();
 }
@@ -375,8 +376,12 @@ function viewTest() {
     try { S.tests.push(await addTest(T.answers)); T.done = true; render(); }
     catch (x) { T.i--; T.checked = checked; fail(x); } // Antworten bleiben; „Ergebnis ansehen“ versucht es erneut, ohne die letzte Antwort doppelt zu zählen
   });
-  $("#mic")?.addEventListener("click", e => listen(e.currentTarget, alts => { inp.value = pickHeard(alts, a => checkTest(a, w, S.words).ok); $("#answer").requestSubmit(); }));
-  $("#quit").addEventListener("click", () => { clearTimeout(autoT); rec?.abort(); S.test = null; render(); });
+  $("#mic")?.addEventListener("click", e => listen(e.currentTarget, alts => {
+    if (S.test !== T || T.checked || T.list[T.i] !== w) return; // Frage schon geprüft oder gewechselt
+    inp.value = pickHeard(alts, a => checkTest(a, w, S.words).ok); $("#answer").requestSubmit();
+  }));
+  inp.addEventListener("input", () => stopListening()); // wer tippt, will nicht mehr sprechen
+  $("#quit").addEventListener("click", () => { clearTimeout(autoT); stopListening(); S.test = null; render(); });
   if (!c) bindChars(inp);
   (c ? $("#answer button") : inp).focus();
 }
@@ -384,16 +389,18 @@ function viewTest() {
 // Spracherkennung (Chrome, Edge, Safari); fehlt sie, gibt es nur das Eintippen.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
+// Zuhören abbrechen; rec sofort leeren, damit ein noch unterwegs befindliches Ergebnis verworfen wird
+function stopListening() { const r = rec; rec = null; r?.abort(); }
 function listen(btn, done) {
   if (rec) return rec.stop(); // zweites Tippen beendet das Zuhören
-  rec = new SR();
+  const r = rec = new SR();
   rec.lang = SET.voice; rec.maxAlternatives = 5; rec.interimResults = false;
   btn.setAttribute("aria-pressed", "true");
-  rec.onresult = e => done([...e.results[0]].map(a => a.transcript));
+  rec.onresult = e => rec === r && done([...e.results[0]].map(a => a.transcript)); // nur die laufende Erkennung zählt
   rec.onerror = e => e.error !== "aborted" && toast(e.error === "not-allowed" || e.error === "service-not-allowed" ? "Bitte erlaube der Seite den Zugriff aufs Mikrofon."
     : e.error === "no-speech" ? "Nichts gehört. Tippe aufs Mikrofon und sprich das Wort."
     : "Die Spracherkennung klappt gerade nicht. Tipp die Antwort ein.");
-  rec.onend = () => { rec = null; btn.setAttribute("aria-pressed", "false"); };
+  rec.onend = () => { if (rec === r) rec = null; btn.setAttribute("aria-pressed", "false"); };
   try { rec.start(); } catch (x) { rec = null; btn.setAttribute("aria-pressed", "false"); fail(x); }
 }
 

@@ -157,17 +157,19 @@ test("Keine Fehler in der Konsole beim Durchklicken aller Bereiche", async ({ pa
 // Spracherkennung nachgebildet: liefert beim Start die Varianten aus window.__heard
 const fakeSpeech = heard => {
   window.__heard = heard;
+  // wie im Browser: nach abort() kommt kein Ergebnis mehr; window.__srDelay verzögert das Ergebnis
   window.webkitSpeechRecognition = window.SpeechRecognition = class {
     start() {
-      window.__srLang = this.lang;
-      setTimeout(() => {
+      window.__srLang = this.lang; window.__srRunning = (window.__srRunning || 0) + 1;
+      this.t = setTimeout(() => {
         if (window.__heard === "no-speech") { this.onerror?.({ error: "no-speech" }); }
         else { const r = window.__heard.map(t => ({ transcript: t })); this.onresult?.({ results: [r] }); }
-        this.onend?.();
-      }, 50);
+        this.end();
+      }, window.__srDelay ?? 50);
     }
-    stop() { this.onend?.(); }
-    abort() { this.onerror?.({ error: "aborted" }); this.onend?.(); }
+    end() { if (this.ended) return; this.ended = true; window.__srRunning--; this.onend?.(); }
+    stop() { this.end(); }
+    abort() { clearTimeout(this.t); this.onerror?.({ error: "aborted" }); this.end(); }
   };
 };
 
@@ -727,4 +729,32 @@ test("Startpaket übernehmen scheitert: Meldung, Knopf wieder aktiv", async ({ p
   await more.click();
   await expect(page.locator("#toast")).toHaveText("Das hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.");
   await expect(more).toBeEnabled();
+});
+
+test("Spracherkennung: wer nach dem Mikrofon doch tippt, wird nicht automatisch geprüft", async ({ page }) => {
+  await page.addInitScript(fakeSpeech, ["la casa"]);
+  await page.addInitScript(() => { window.__srDelay = 800; });
+  await open(page, "#test", { words: [["la casa", "das Haus"], ["el perro", "der Hund"]] });
+  await page.getByRole("button", { name: "Test starten" }).click();
+  await page.getByRole("button", { name: "Antwort sprechen" }).click();
+  expect(await page.evaluate(() => window.__srRunning)).toBe(1);
+  await page.getByLabel(/Auf Spanisch/).pressSequentially("la c");
+  expect(await page.evaluate(() => window.__srRunning)).toBe(0); // Tippen beendet das Zuhören
+  await page.waitForTimeout(1000);
+  await expect(page.locator(".verdict")).toHaveCount(0);
+  await expect(page.getByLabel(/Auf Spanisch/)).toHaveValue("la c");
+});
+
+test("Spracherkennung: ein verspätetes Ergebnis landet nicht in der nächsten Frage", async ({ page }) => {
+  await page.addInitScript(fakeSpeech, ["la casa"]);
+  await page.addInitScript(() => { window.__srDelay = 800; });
+  await open(page, "#test", { words: [["la casa", "das Haus"], ["el perro", "der Hund"]] });
+  await page.getByRole("button", { name: "Test starten" }).click();
+  await page.getByRole("button", { name: "Antwort sprechen" }).click();
+  await page.getByRole("button", { name: "Prüfen" }).click(); // leer geprüft, Erkennung läuft noch
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await expect(page.getByText("Frage 2 von 2")).toBeVisible();
+  expect(await page.evaluate(() => window.__srRunning)).toBe(0);
+  await page.waitForTimeout(1000);
+  await expect(page.locator(".verdict")).toHaveCount(0); // Frage 2 ist nicht von selbst geprüft
 });
