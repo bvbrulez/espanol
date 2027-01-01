@@ -45,10 +45,12 @@ Live: https://bvbrulez.github.io/espanol/
 
 ```
 src/                   die App, genau so veröffentlicht (kein Build-Schritt)
-  index.html   Gerüst, Styles, Hell/Dunkel-Umschaltung (läuft vor dem ersten Zeichnen)
+  index.html   Gerüst, Styles, Sicherheitsregel (CSP)
+  theme.js     Hell/Dunkel-Umschaltung (läuft vor dem ersten Zeichnen)
   app.js       Oberfläche (Anmelden, Lernen, Test, Vokabeln, Nachschlagen, Statistik, Einstellungen, Installieren)
   srs.js       Lernlogik ohne DOM: Abstände, Antwortprüfung, gleiche Bedeutung, gesprochene Antwort, Testauswahl, Sammeleingabe, Tagesserie, CSV (getestet)
-  db.js        Supabase-Zugriff (Bibliothek vom CDN, kein Build-Schritt), Zwischenspeicher fürs Offline-Lernen
+  db.js        Supabase-Zugriff, Zwischenspeicher fürs Offline-Lernen
+  vendor/supabase.js   Supabase-Bibliothek, selbst ausgeliefert (Kopie aus dem npm-Paket, siehe Sicherheit)
   settings.js  Einstellungen pro Gerät: Standardwerte, Grenzen, laden/speichern (getestet)
   outbox.js    Warteschlange für Änderungen ohne Netz (getestet)
   sw.js        Service Worker: App-Dateien offline verfügbar
@@ -69,7 +71,7 @@ tests/coverage.mjs, tests/coverage.config.mjs   Testabdeckung messen (npm run co
 
 1. **Supabase:** neues Projekt anlegen. Im SQL Editor alle Dateien aus `supabase/migrations/` nacheinander ausführen (Reihenfolge der Dateinamen).
 2. **Konto:** Authentication → Users → *Add user* mit E-Mail und Passwort. Unter Authentication → Sign In / Providers *Allow new users to sign up* ausschalten, damit sich niemand sonst registriert.
-3. **src/config.js:** Project URL und Publishable key (Settings → API Keys) eintragen.
+3. **src/config.js:** Project URL und Publishable key (Settings → API Keys) eintragen. Die Project URL auch in `src/index.html` bei `connect-src` der Sicherheitsregel eintragen, sonst blockiert der Browser die Verbindung.
 4. **GitHub Pages:** Settings → Pages → Source *GitHub Actions*. Jeder Push auf `main` testet und veröffentlicht.
 5. **Aufs Handy:** Seite öffnen, Teilen → *Zum Home-Bildschirm*.
 
@@ -97,6 +99,14 @@ Die Browser-Tests laufen ohne Supabase: `tests/e2e/fake-db.js` ersetzt `db.js` u
 Nicht gemessen: `db.js` (in den Browser-Tests steht dort die Attrappe; die echte Datei spricht mit Supabase), `sw.js` (Service Worker, eigener Prozess), `version.js` (erzeugt). Code, der vor einem Neuladen der Seite lief (Anmelden, Abmelden), zählt Chromium nach dem Neuladen nicht mehr mit; er ist trotzdem getestet. Stand 1.4.0: Zeilen ≈ 93 %, Funktionen ≈ 91 %, Zweige ≈ 87 %; alle Dateien außer `app.js` 100 %.
 
 Die GitHub Action führt vor jeder Veröffentlichung beide Testarten aus und veröffentlicht dann den Ordner `src/` (mit eingetragener Version in `version.js`). Schlägt ein Test fehl, bleibt die alte Seite online.
+
+## Sicherheit
+
+- **Zugriffsregeln (RLS):** Jede Tabelle lässt angemeldete Nutzer nur ihre eigenen Zeilen lesen und ändern. Ohne Anmeldung gibt es keinerlei Tabellenrechte (`permission denied`), nur die Funktion `keepalive`. Rechte wie TRUNCATE, REFERENCES und TRIGGER sind entzogen, auch für künftige Tabellen (`supabase/migrations/20270101120000_rechte_aufraeumen.sql`).
+- **Keine Registrierung:** Konten legt nur der Inhaber im Supabase-Dashboard an.
+- **Nur eigene Skripte:** Die Supabase-Bibliothek kommt nicht vom CDN, sondern liegt in `src/vendor/supabase.js`. Sie ist Byte für Byte die Datei `dist/umd/supabase.js` aus dem npm-Paket `@supabase/supabase-js`, dessen Version und Prüfsumme in `package-lock.json` stehen; ein Unit-Test prüft die Gleichheit. **Aktualisieren:** `npm install -D -E @supabase/supabase-js@<version>`, dann `cp node_modules/@supabase/supabase-js/dist/umd/supabase.js src/vendor/`, Tests laufen lassen.
+- **Content Security Policy** (`<meta http-equiv="Content-Security-Policy">` in `index.html`): Skripte nur von der eigenen Seite, keine eingebetteten Skripte, Verbindungen nur zur eigenen Seite und zu Supabase, keine Plugins, kein `<base>`. Rutscht trotz Maskierung Schadcode in die Seite, kann er weder Skripte nachladen noch Daten wegschicken. Ein Browser-Test prüft, dass eingeschleuste und fremde Skripte sowie Anfragen an fremde Server blockiert werden und die App selbst keine Regel verletzt. Neue Quellen (z. B. ein weiterer Dienst) müssen dort freigegeben werden. Grenze: Styles im HTML sind erlaubt (`'unsafe-inline'`), weil die App Farben und Fortschritt per `style` setzt.
+- **Maskierung:** Alles, was aus Eingaben stammt, wird vor dem Einfügen ins HTML maskiert (`esc` in `app.js`, mit Test).
 
 ## Versionen und Veröffentlichen
 

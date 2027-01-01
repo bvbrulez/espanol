@@ -1,11 +1,11 @@
 // Zugriff auf Supabase. Wer was darf, regeln die Zugriffsregeln in supabase/migrations.
 // Offline: Wörter, Tests und Aktivität liegen zusätzlich im Gerät (localStorage); Bewertungen, Tests und
 // Aktivität ohne Verbindung kommen in die Warteschlange (outbox.js) und werden später gesendet.
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm";
 import { SUPABASE_KEY, SUPABASE_URL } from "./config.js";
 import { createOutbox } from "./outbox.js";
 
-export const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+// Bibliothek liegt selbst ausgeliefert in vendor/supabase.js (index.html lädt sie vor app.js)
+export const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const outbox = createOutbox(localStorage);
 
 const run = async q => { const { data, error } = await q; if (error) throw error; return data; };

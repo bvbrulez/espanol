@@ -1,4 +1,4 @@
-// Service Worker: App-Dateien und die Supabase-Bibliothek fürs Offline-Lernen im Gerät halten.
+// Service Worker: App-Dateien (samt vendor/supabase.js) fürs Offline-Lernen im Gerät halten.
 // Immer zuerst das Netz (neue Versionen kommen sofort an), ohne Netz der gespeicherte Stand.
 // Anfragen an Supabase selbst laufen nicht hier durch; offline übernimmt das db.js.
 const CACHE = "espanol";
@@ -8,7 +8,7 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || !(url.origin === location.origin || url.host === "cdn.jsdelivr.net")) return;
+  if (e.request.method !== "GET" || !(url.origin === location.origin)) return;
   e.respondWith((async () => {
     try {
       const res = await fetch(e.request);

@@ -520,7 +520,8 @@ test("Statistik: Kacheln, Lernkalender, Kurve mit Fadenkreuz, Themen", async ({ 
 /* ---------- Nachschlagen: Zahlen und Zeiten (Version 1.4) ---------- */
 
 // Fester Zufall für die Quiz-Fragen: Math.random liefert der Reihe nach diese Werte
-const fixRandom = (page, vals) => page.addInitScript(v => { let i = 0; Math.random = () => v[i++ % v.length]; }, vals);
+// erst nach dem Laden setzen: Bibliotheken (vendor/supabase.js) ziehen beim Start selbst Zufallszahlen
+const fixRandom = (page, vals) => page.evaluate(v => { let i = 0; Math.random = () => v[i++ % v.length]; }, vals);
 
 test("Zahlen: 0–100 mit Wort, Markierung, Vorlesen, Hinweise mit Ausnahmen", async ({ page }) => {
   await page.addInitScript(() => { window.__said = []; speechSynthesis.speak = u => window.__said.push(u.text); });
@@ -538,8 +539,8 @@ test("Zahlen: 0–100 mit Wort, Markierung, Vorlesen, Hinweise mit Ausnahmen", a
 });
 
 test("Zahlentest: 10 Fragen, richtig und falsch, zurück zu den Zahlen", async ({ page }) => {
-  await fixRandom(page, [0.47]); // immer 47
   await open(page, "#zahlen");
+  await fixRandom(page, [0.47]); // immer 47
   await page.getByRole("button", { name: /Zahlentest starten/ }).click();
   await expect(page.locator(".de.big")).toHaveText("47");
   await page.getByLabel("Als Wort auf Spanisch").fill("cuarenta y siete");
@@ -586,8 +587,8 @@ test("Zeiten: Wochentage, Monate, Jahreszeiten, Tageszeiten, Uhrzeit, Datum mit 
 
 test("Zeitentest: Uhrzeit mit und ohne „son las“, Datum, Ergebnis", async ({ page }) => {
   // Fragenart Uhrzeit (0.72), Stunde 14 (0.58), Minute 30 (0.55); danach immer gleich
-  await fixRandom(page, [0.72, 0.58, 0.55]);
   await open(page, "#zeiten");
+  await fixRandom(page, [0.72, 0.58, 0.55]);
   await page.getByRole("button", { name: /Zeitentest starten/ }).click();
   await expect(page.locator(".de.big")).toHaveText("14:30 Uhr");
   await page.getByLabel("Auf Spanisch").fill("las dos y media");
@@ -757,4 +758,25 @@ test("Spracherkennung: ein verspätetes Ergebnis landet nicht in der nächsten F
   expect(await page.evaluate(() => window.__srRunning)).toBe(0);
   await page.waitForTimeout(1000);
   await expect(page.locator(".verdict")).toHaveCount(0); // Frage 2 ist nicht von selbst geprüft
+});
+
+test("Sicherheit: CSP blockiert fremde und eingeschleuste Skripte, die App selbst verletzt sie nicht", async ({ page }) => {
+  const violations = [];
+  await page.exposeFunction("__csp", v => violations.push(v));
+  await page.addInitScript(() => document.addEventListener("securitypolicyviolation", e => window.__csp(`${e.violatedDirective} ${e.blockedURI}`)));
+  await open(page, "#lernen");
+  for (const h of ["#test", "#vokabeln", "#verben", "#zahlen", "#zeiten", "#statistik"]) { await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(150); }
+  expect(violations).toEqual([]);
+  expect(await page.evaluate(() => typeof window.supabase?.createClient)).toBe("function"); // selbst ausgeliefert
+  const ran = await page.evaluate(async () => {
+    window.__ran = [];
+    const inline = document.createElement("script"); inline.textContent = "window.__ran.push('inline')"; document.body.append(inline);
+    const ext = document.createElement("script"); ext.src = "https://example.com/x.js"; document.body.append(ext);
+    let sent = "nein"; try { await fetch("https://example.com/"); sent = "ja"; } catch { /* blockiert */ }
+    await new Promise(r => setTimeout(r, 200));
+    return { ran: window.__ran, sent };
+  });
+  expect(ran).toEqual({ ran: [], sent: "nein" });
+  expect(violations.some(v => v.startsWith("script-src"))).toBe(true);
+  expect(violations.some(v => v.startsWith("connect-src"))).toBe(true);
 });

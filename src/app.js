@@ -860,7 +860,7 @@ start();
 // ablegen, denn der Service Worker sieht erst die nächsten Abrufe.
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(async () => {
   const urls = new Set([location.pathname, ...performance.getEntriesByType("resource").map(e => e.name)
-    .filter(u => u.startsWith(location.origin) || u.startsWith("https://cdn.jsdelivr.net/"))]);
+    .filter(u => u.startsWith(location.origin))]);
   const c = await caches.open("espanol");
   await Promise.all([...urls].map(u => c.add(u).catch(() => {})));
 }).catch(() => {});

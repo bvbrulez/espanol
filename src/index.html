@@ -2,18 +2,12 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<!-- Nur eigene Skripte; Daten gehen nur an Supabase. Neue Quellen hier freigeben. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://ncejldavjrxtekvmzouo.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f2f2f7">
-<script>
-// Hell/Dunkel: gespeicherte Wahl, sonst Systemeinstellung. Läuft vor dem ersten Zeichnen.
-function isDark() { const t = localStorage.getItem("theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
-function applyTheme() {
-  document.documentElement.style.colorScheme = localStorage.getItem("theme") || "";
-  document.querySelector('meta[name="theme-color"]').content = isDark() ? "#000000" : "#f2f2f7";
-}
-applyTheme();
-</script>
+<script src="theme.js"></script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Español">
@@ -355,6 +349,7 @@ main:has(.verb)>.seg{grid-column:1/-1;width:100%;justify-self:center}
   <form method="dialog"><button class="primary wide">Verstanden</button></form>
 </dialog>
 <div id="toast" role="status" hidden></div>
+<script src="vendor/supabase.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
