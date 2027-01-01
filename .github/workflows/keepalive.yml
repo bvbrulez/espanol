@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Supabase anfragen
         run: |
-          url=$(sed -n 's/.*SUPABASE_URL = "\(.*\)".*/\1/p' config.js); key=$(sed -n 's/.*SUPABASE_KEY = "\(.*\)".*/\1/p' config.js)
+          url=$(sed -n 's/.*SUPABASE_URL = "\(.*\)".*/\1/p' src/config.js); key=$(sed -n 's/.*SUPABASE_KEY = "\(.*\)".*/\1/p' src/config.js)
           for i in 1 2 3; do
             code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$url/rest/v1/rpc/keepalive" \
               -H "apikey: $key" -H "Content-Type: application/json" -d '{}')
